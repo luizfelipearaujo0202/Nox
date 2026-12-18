@@ -2,432 +2,19 @@
 
 // parser.h
 
+#include "parser_aux.h"
+#include "parser_cond.h"
+
 #include "../structures/ast_structures.h"
 #include "../structures/structures.h"
 #include "../error/error_registry.h"
 #include "../error.h"
 #include "../debug.h"
 #include "../mem_logger.h"
-#include "var/var.h"
+#include "../var/var.h"
 
 #include <stddef.h>
-#include <stdarg.h>
 #include <stdio.h>
-
-/*
-Auxiliar functions
-*/
-
-static inline __NoxError__*
-__NoxParser_create_error(
-    parser_info* p,
-    __NoxError_TYPE type,
-    int line,
-    int c_start,
-    int c_end,
-    const char* format,
-    ...
-) {
-  if (
-    p == NULL ||
-    p->errors == NULL ||
-    p->errors->registry == NULL ||
-    format == NULL
-  )
-    { return NULL; }
-
-  char msg[512];
-  va_list args;
-  va_start(args, format);
-  vsnprintf(msg, sizeof(msg), format, args);
-  va_end(args);
-
-  __NoxError__* e = __NoxError_create(
-    type,
-    msg,
-    line,
-    c_start,
-    c_end,
-    NULL
-  );
-  if (e == NULL)
-    { return NULL; }
-
-  if (!__NoxError_register(
-    p->errors->registry,
-    e,
-    __NoxBool_TRUE_VALUE
-  )) {
-    __NoxError_free(e);
-    return NULL;
-  }
-  return e;
-}
-
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxParser_is_parserinfo_valid(parser_info* p) {
-    if (p != NULL) {
-      _NOX_DEBUG_LOG(
-        DEBUG_VERIFY,
-        "PARSER",
-        "is_parserinfo_valid",
-        "p=%p | tokens=%p | pos=%zu | count%zu\n",
-        (void*)p, (void*)p->tokens, p->pos, p->count
-      );
-    }
-    return (
-      p == NULL ||
-      p->tokens == NULL ||
-      p->pos >= p->count ||
-      p->count == 0
-    )
-    ? __NoxBool_FALSE_VALUE
-    : __NoxBool_TRUE_VALUE;
-  }
-
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxParser_is_token_null(__NoxToken__* t) {
-    return (t == NULL || t->start == NULL)
-    ? __NoxBool_TRUE_VALUE
-    : __NoxBool_FALSE_VALUE;
-  }
-
-static inline  __NoxValue_BOOLEAN_TYPE
-  __NoxParser_is_operator(
-    __NoxToken__* t,
-    int _is_plus,
-    int _is_minus,
-    int _is_star,
-    int _is_slash,
-    int _is_percent
-  )
-  { if (__NoxParser_is_token_null(t)) 
-      { return __NoxBool_FALSE_VALUE; }
-    return 
-      ( (_is_plus == 1 && t->_type == PLUS) ||
-        (_is_minus == 1 && t->_type == MINUS) ||
-        (_is_star == 1 && t->_type == STAR) ||
-        (_is_slash == 1 && t->_type == SLASH) ||
-        (_is_percent == 1 && t->_type == PERCENT)
-      ) 
-      ? __NoxBool_TRUE_VALUE 
-      : __NoxBool_FALSE_VALUE ; }
-
-static inline void
-  __NoxParser_ast_free(__NoxAST_NODE* n)
-{
-  if (n == NULL) return;
-
-  switch (n->_type) {
-    case AST_BINARY:
-      __NoxParser_ast_free(n->data.binary.left);
-      __NoxParser_ast_free(n->data.binary.right);
-      break;
-
-    case AST_ASSIGNMENT:
-      __NoxParser_ast_free(n->data.assignment.identifier);
-      __NoxParser_ast_free(n->data.assignment.value);
-      break;
-
-    case AST_IF:
-      __NoxParser_ast_free(n->data.if_statement.condition);
-      if (n->data.if_statement.then_branch)
-        __NoxDynaArr_free(n->data.if_statement.then_branch);
-      if (n->data.if_statement.else_branch)
-        __NoxDynaArr_free(n->data.if_statement.else_branch);
-      break;
-
-    case AST_LITERAL:
-    case AST_IDENTIFIER:
-    case AST_UNARY:
-    default:
-      break;
-  }
-
-  _NOX_FREE(n);
-}
-
-
-static inline void
-  __NoxParser_program_free(__NoxAST_PROGRAM* p)
-{
-  if (p == NULL) return;
-  __NoxDynaArr_free(p->statements);
-  _NOX_FREE(p);
-}
-
-// -----
-
-/*
-=======================
-====     UTILS     ====
-=======================
-*/
-
-/*
-- Função: __NoxParser_peek
-
-- Parâmetros:
-  @p        - Informações do parser
-  @n        - Deslocamento
-
-- Objetivo:
-Retornar um ponteiro para o token 
-correspondente à posição definida 
-por @n
-
-- Funcionamento:
-1. Verifica se @p é válido
-  Se não: retorna NULL
-
-2. Verifica se o deslocamento é
-válido
-  Se não: retorna NULL
-
-3. Retorna o token definido por @n
-
-- Retorno: 
-  * Ponteiro para token (__NoxToken__*);
-  ! NULL
-
-- Notas:
-  * @n pode ser negativo, representando
-    posições antes da atual
-*/
-static inline __NoxToken__* 
-  __NoxParser_peek
-    (parser_info* p, ptrdiff_t n) {
-  if (!__NoxParser_is_parserinfo_valid(p)) 
-    { return NULL; }
-
-  ptrdiff_t i = (ptrdiff_t)p->pos + n;
-  if (i < 0 || i >= (ptrdiff_t)p->count)
-    { return NULL; }
-
-  return &p->tokens[i];
-}
-
-/*
-- Função: __NoxParser_advance
-
-- Parâmetros:
-  @p        - Informações do parser
-  @n        - Quantidade de avanço
-
-- Objetivo:
-Avançar a posição do parser em uma 
-quantidade definida por @n e retornar
-um ponteiro para o token correspondente.
-
-- Funcionamento:
-1. Verifica se @p é válido
-  Se não: retorna NULL
-
-2. Verifica se @n está dentro do limite
-do array de tokens
-  Se não: retorna NULL
-
-3. Retorna o token correspondente ao offset
-(@n)
-  Se @n <= 1: retorna o próximo token
-  Se não: soma @n á @p->pos e retorna o
-    novo token atual
-
-- Retorno: 
-  * Ponteiro para token (__NoxToken__*);
-  ! NULL
-
-- Notas:
-  * @n usa o tipo size_t (unsigned),
-    portanto não representa valores negativos
-
-  * @n == 0 e @n == 1 avançam apenas uma posição
-*/
-static inline __NoxToken__* 
-  __NoxParser_advance
-    (parser_info* p, size_t n) {
-  if (!__NoxParser_is_parserinfo_valid(p))
-    { return NULL; }
-
-  else if (n > p->count)
-    { return NULL; }
-
-  else if (p->pos >= p->count - n) 
-    { return NULL; }
-
-  else { 
-    if (n <= 1)
-      {return &p->tokens[++p->pos];}
-    else 
-      { p->pos += n;
-        return &p->tokens[p->pos];}
-  }
-}
-
-/*
-- Função: __NoxParser_match
-
-- Parâmetros:
-  @p        - Informações do parser
-  @t        - Tipo do token esperado
-  @offset   - Deslocamento baseado na posição 
-              atual
-
-- Objetivo:
-Verificar se o tipo do token deslocado
-(p->pos + @offset) corresponde ao tipo 
-de @t
-
-- Funcionamento:
-1. Verifica se @p e @p->tokens existe
-  Se não: retorna __NoxBool_FALSE_VALUE
-
-2. Verifica se a posição resultante de
-@p->pos + @offset está dentro do limite do
-array de tokens
-(< 0 ou >= @p->count)
-  Se não: retorna __NoxBool_FALSE_VALUE
-
-3. Captura o token localizado no deslocamento
-@offset com __NoxParser_peek e guarda em 
-$current
-  Se o token for NULL: retorna
-    __NoxBool_FALSE_VALUE
-
-4. Compara o tipo de $current (*._type) com @t
-  Se for igual: retorna __NoxBool_TRUE_VALUE
-  Se não: retorna __NoxBool_FALSE_VALUE
-
-- Retorno:
-  Booleano (__NoxValue_BOOLEAN_TYPE)
-  * __NoxBool_TRUE_VALUE
-  ! __NoxBool_FALSE_VALUE
-
-- Notas:
-  * Não avança posição do parser
-*/
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxParser_match(
-    parser_info* p,
-    __NoxToken_TYPE t,
-    ptrdiff_t offset
-) {
-    if (p == NULL || p->tokens == NULL)
-      { return __NoxBool_FALSE_VALUE; }
-
-    if ((ptrdiff_t)p->pos + offset < 0 || 
-        (ptrdiff_t)p->pos + offset >= 
-          (ptrdiff_t)p->count)
-      { return __NoxBool_FALSE_VALUE; }
-
-    __NoxToken__* current = __NoxParser_peek(p, offset);
-    if (current == NULL) 
-      { return __NoxBool_FALSE_VALUE; }
-
-    if (current->_type == t) 
-      { return __NoxBool_TRUE_VALUE; } 
-
-    return __NoxBool_FALSE_VALUE;
-}
-
-
-/*
-- Função: __NoxParser_expect
-
-- Parâmetros:
-  @p        - Informações atuais do parser
-  @expected - Tipo de token esperado
-  @format   - Mensagem a ser formatada
-  @...      - Argumentos variádicos utilizados
-              na formatação da mensagem de erro
-
-- Objetivo:
-Verifica se o tipo do token atual corresponde
-ao tipo de @expected.
-
-- Funcionamento:
-1. Verifica a correspondência utilizando
-__NoxParser_match(p, expected, 0).
-  Se houver correspondência:
-    retorna __NoxBool_TRUE_VALUE.
-
-3. Guarda o token atual em $token
-utilizando __NoxParser_peek
-  Se resultar em NULL: retorna
-  __NoxBool_FALSE_VALUE
-
-4. Cria um erro utilizando @format e os
-    argumentos variádicos.
-
-5. Registra o erro criado.
-6. Retorna __NoxBool_FALSE_VALUE.
-
-- Retorno:
-  Booleano (__NoxValue_BOOLEAN_TYPE)
-  * __NoxBool_TRUE_VALUE
-  ! __NoxBool_FALSE_VALUE
-
-- Notas:
-  * Não avança a posição do parser.
-  * Depende de um registro válido
-    (p->errors->registry).
-  * A mensagem formatada possui limite
-    de 512 bytes.
-*/
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxParser_expect(
-    parser_info* p,
-    __NoxToken_TYPE expected,
-    const char* format,
-    ...
-  ) {
-    if (p == NULL) return __NoxBool_FALSE_VALUE;
-
-    if (__NoxParser_match(p, expected, 0))
-      { return __NoxBool_TRUE_VALUE; }
-
-    if (
-      p->errors == NULL ||
-      p->errors->registry == NULL
-    ) {
-      _NOX_DEBUG_LOG(
-        DEBUG_ERROR,
-        "PARSER",
-        "expect",
-        "p->errors ou p->errors->registry é nulo"
-      );
-      return __NoxBool_FALSE_VALUE;
-    }
-
-    char msg[512];
-
-    va_list args;
-    va_start(args, format);
-    vsnprintf(msg, sizeof(msg), format, args);
-    va_end(args);
-
-    __NoxToken__* token =
-      __NoxParser_peek(p, 0);
-
-    if (token == NULL)
-      { return __NoxBool_FALSE_VALUE; }
-
-    __NoxError_free(
-      __NoxParser_create_error(
-        p,
-        ERROR_SYNTAX,
-        token->line,
-        token->column,
-        token->column +
-          token->length,
-        msg
-      )
-    );
-
-    return __NoxBool_FALSE_VALUE;
-  }
-// =======================
-
 
 /*
 =======================
@@ -435,290 +22,541 @@ static inline __NoxValue_BOOLEAN_TYPE
 =======================
 */
 
+// Forward declarations
+static inline NoxObject_AST_node*
+  NoxParser_parse_logical_or
+    (NoxObject_parser_info* p);
+
 /*
-- Função: __NoxParse_primary
+- Função: NoxParser_token_label
+
+- Objetivo:
+Gerar um rótulo seguro para o token nas mensagens
+de erro. Nox_NEW_LINE e EOF não têm representação
+visível: imprimir o lexema deles quebra a mensagem.
+*/
+static inline const char*
+  NoxParser_token_label(
+    const NoxObject_token* t,
+    char* buf,
+    size_t size
+  ) {
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+    "PARSER",
+    "token_label",
+    "type=%s | size=%zu\n",
+    NoxDebug_token_type_name(
+      (t != NULL) ? t->type : NOX_EOF_TOKEN
+    ),
+    size
+  );
+  if (t == NULL || buf == NULL || size == 0)
+    { return "unknown token"; }
+
+  if (t->type == NOX_NEW_LINE)
+    { snprintf(buf, size, "end of line"); }
+  else if (t->type == NOX_EOF_TOKEN)
+    { snprintf(buf, size, "end of file"); }
+  else
+    { snprintf(buf, size, "'%.*s'", (int)t->length, t->start); }
+
+  return buf;
+}
+
+/*
+- Função: NoxParser_skip_unclosed_block
+
+- Objetivo:
+Depois de registrar 'expected }', descarta o resto do
+bloco órfão (else { ... }) até o '}' que sobrou.
+Sem isso o diag reclama desse '}' como token solto.
+*/
+static inline void
+  NoxParser_skip_unclosed_block(NoxObject_parser_info* p) {
+  if (!NoxParser_is_info_valid(p))
+    { return; }
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "skip_unclosed_block",
+    "iniciado"
+  );
+
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+    "PARSER",
+    "skip_unclosed_block",
+    " | pos=%zu",
+    p->pos
+  );
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE | NOX_DEBUG_INFO,
+    "", "",
+    "\n"
+  );
+
+  while (
+    !NoxParser_match(p, NOX_RBRACE, 0) &&
+    !NoxParser_match(p, NOX_EOF_TOKEN, 0)
+  ) { NoxParser_advance(p, 0); }
+
+  if (NoxParser_match(p, NOX_RBRACE, 0))
+    { NoxParser_advance(p, 0); }
+
+  /*
+  Para no Nox_NEW_LINE de propósito: o sync do parse_program
+  reconhece ele e não engole a próxima instrução.
+  */
+}
+
+static inline NoxObject_AST_node*
+  NoxParser_parse_condition(
+    NoxObject_parser_info* p
+  );
+// -----
+
+/*
+- Função: NoxParser_parse_primary_ex
 
 - Parâmetros:
   @p        - Informações do parser
+  @expected - Rótulo do que deveria vir (normalmente
+              "expression"). Quando informado, a
+              mensagem muda de "unexpected token"
+              para "expected <expected>".
 
-- Objetivo: 
-Analisar e construir o nó AST para elementos
-primários (literais, identificadores ou
-expressões entre parênteses)
+- Objetivo:
+Versão parametrizada de NoxParser_parse_primary:
+monta o nó folha (literal, identificador, if, while
+ou expressão entre parênteses) e permite ao chamador
+definir o texto do erro de token inesperado.
 
-- Funcionamento:
-1. Verifica se @p é válido
-  Se não: retorna NULL
-
-2. Captura o token atual com __NoxParser_peek 
-e guarda em $current
-  Se NULL: retorna NULL
-
-3. Aloca dinamicamente o nó AST em $node
-
-4. Configura o nó de acordo com $current->_type
-  - LITERAL: 
-    Define o nó como AST_LITERAL
-  - IDENTIFIER: 
-    Define o nó como AST_IDENTIFIER
-  - LPAREN ('('): 
-    Consome o parêntese,
-    avalia a expressão interna chamando
-    __NoxParser_parse_expression e espera o
-    fechamento com RPAREN (')')
-  - Outros:
-    Registra erro de sintaxe
-    por token inesperado e retorna NULL
-
-5. Avança o parser e retorna o node construído
-
-- Retorno: 
-  * Ponteiro para o nó AST (__NoxAST_NODE*)
+- Retorno:
+  * Ponteiro para o nó AST (NoxObject_AST_node*)
   ! NULL
 
-- Consumo de tokens:
-  - LITERAL
-  - IDENTIFIER
-  - LPAREN
-  - RPAREN
-
 - Notas:
-  * Responsável por consumir os tokens de menor
-    hierarquia sintática (folhas da árvore).
+  * @expected == NULL mantém a mensagem genérica.
+  * Nox_NEW_LINE/EOF não têm largura visível: quando há
+    contexto, o erro é ancorado no token anterior.
 */
-// Forward declaration for parse_expression(p)
-static inline __NoxAST_NODE*
-  __NoxParser_parse_expression(parser_info* p);
-
-static inline __NoxAST_NODE*
-  __NoxParser_parse_primary(parser_info* p) {
-    _NOX_DEBUG_LOG(
-      DEBUG_INFO,
+static inline NoxObject_AST_node*
+  NoxParser_parse_primary_ex(
+    NoxObject_parser_info* p,
+    const char* expected
+  ) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_TRACE,
       "PARSER",
       "parse_primary",
-      "STARTED!\n"
+      "iniciado\n"
     );
     
-    if (!__NoxParser_is_parserinfo_valid(p))
-      { _NOX_DEBUG_LOG(
-          DEBUG_ERROR,
+    if (!NoxParser_is_info_valid(p))
+      { NOX_DEBUG_LOG(
+          NOX_DEBUG_ERROR,
           "PARSER",
           "parse_primary",
-          "parser_info (p) inválido\n"
+          "NoxObject_parser_info (p) inválido\n"
         );
         return NULL; }
 
-    _NOX_DEBUG_LOG(
-      DEBUG_INFO,
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO,
       "PARSER",
       "parse_primary",
       "p: %s | p->tokens: %s\n",
       p ? "OK" : "NULL", p && p->tokens ? "OK" : "NULL"
     );
 
-    __NoxValue_BOOLEAN_TYPE error_ok =
-      __NoxBool_TRUE_VALUE;
+    Nox_BooleanType error_ok =
+      NOX_BOOL_TRUE;
 
     if (p->errors == NULL || 
         p->errors->registry == NULL)
-      { error_ok = __NoxBool_FALSE_VALUE; }
+      { error_ok = NOX_BOOL_FALSE; }
 
-    __NoxToken__* current = __NoxParser_peek(p, 0);
+    NoxObject_token* current = NoxParser_peek(p, 0);
 
-    _NOX_DEBUG_LOG(
-      DEBUG_VERIFY,
+    NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
       "PARSER",
       "parse_primary",
-      "current: %s\n",
-      current ? "OK" : "NULL"
+      "current=%s | token=%s | literal=%s | expected='%s'\n",
+      current ? "OK" : "NULL",
+      NoxDebug_show_token(current),
+      NoxDebug_show_token_type(current),
+      (expected != NULL) ? expected : "-"
     );
     if (current == NULL) 
       { return NULL; }
 
-    __NoxAST_NODE* node = (__NoxAST_NODE*)\
-        _NOX_ALLOC(sizeof(__NoxAST_NODE));
+    NoxObject_AST_node* node = (NoxObject_AST_node*)\
+        NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
 
     if (node == NULL) 
-      { _NOX_DEBUG_LOG(
-          DEBUG_ERROR,
+      { NOX_DEBUG_LOG(
+          NOX_DEBUG_ERROR,
           "PARSER",
           "parse_primary",
           "erro ao alocar 'node'\n"
         );
         return NULL; }
 
-    _NOX_DEBUG_LOG(
-      DEBUG_VERIFY,
+    NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
       "PARSER",
       "parse_primary",
       "token atual: %d | pos: %zu\n",
-      current->_type, p->pos
+      current->type, p->pos
     );
 
-    if (current->_type == LITERAL) {
+    if (current->type == NOX_LITERAL) {
       // literal value
-      node->_type = AST_LITERAL;
+      node->type = NOX_AST_LITERAL;
     }
-    else if (current->_type == IDENTIFIER) {
+    else if (current->type == NOX_IDENTIFIER) {
       // variable
-      node->_type = AST_IDENTIFIER;
-    } 
-    else if (current->_type == LPAREN) {
-      // '('
-      current = __NoxParser_advance(p, 0);
-      _NOX_FREE(node);
-      node = __NoxParser_parse_expression(p);
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
+      node->type = NOX_AST_IDENTIFIER;
+    }
+    else if (current->type == NOX_IF) {
+      // condition
+      NOX_MEM_FREE(node);
+      node = NoxParser_parse_condition(p);
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
         "PARSER",
         "parse_primary",
-        "expressão retornou: %s | pos: %zu\n",
-        node ? "OK" : "NULL", p->pos
+        "expressão retornou: %s",
+        node ? "OK" : "NULL"
+      );
+
+      NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+        "PARSER",
+        "parse_primary",
+        " | pos=%zu",
+        p->pos
+      );
+
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE | NOX_DEBUG_INFO,
+        "", "",
+        "\n"
       );
 
       if (node == NULL)
-        { _NOX_DEBUG_LOG(
-            DEBUG_ERROR,
+        { NOX_DEBUG_LOG(
+            NOX_DEBUG_ERROR,
             "PARSER",
             "parse_primary",
             "node = NULL\n"
           );
           return NULL; }
 
-      current = __NoxParser_peek(p, 0);
+      return node;
+    }
+    else if (current->type == NOX_WHILE) {
+      // while statement
+      NOX_MEM_FREE(node);
+      node = NoxParser_parse_while(p);
+
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "PARSER",
+        "parse_primary",
+        "expressão retornou: %s",
+        node ? "OK" : "NULL"
+      );
+
+      NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+        "PARSER",
+        "parse_primary",
+        " | pos=%zu",
+        p->pos
+      );
+
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE | NOX_DEBUG_INFO,
+        "", "",
+        "\n"
+      );
+
+      if (node == NULL)
+        { NOX_DEBUG_LOG(
+            NOX_DEBUG_ERROR,
+            "PARSER",
+            "parse_primary",
+            "node = NULL\n"
+          );
+          return NULL; }
+
+      return node;
+    }
+    else if (current->type == NOX_LPAREN) {
+      // '('
+      current = NoxParser_advance(p, 0);
+      NOX_MEM_FREE(node);
+      node = NoxParser_parse_logical_or(p);
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "PARSER",
+        "parse_primary",
+        "expressão retornou: %s",
+        node ? "OK" : "NULL"
+      );
+
+      NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+        "PARSER",
+        "parse_primary",
+        " | pos=%zu",
+        p->pos
+      );
+
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE | NOX_DEBUG_INFO,
+        "", "",
+        "\n"
+      );
+
+      if (node == NULL)
+        { NOX_DEBUG_LOG(
+            NOX_DEBUG_ERROR,
+            "PARSER",
+            "parse_primary",
+            "node = NULL\n"
+          );
+          return NULL; }
+
+      current = NoxParser_peek(p, 0);
       if (current == NULL) 
-      { _NOX_DEBUG_LOG(
-            DEBUG_ERROR,
+      { NOX_DEBUG_LOG(
+            NOX_DEBUG_ERROR,
             "PARSER",
             "parse_primary",
             "current = NULL\n"
           );
-        __NoxParser_ast_free(node);
+        NoxParser_ast_free(node);
         return NULL; }
 
       // Token esperado: ')'
-      else if (!__NoxParser_expect(
+      else if (!NoxParser_expect(
           p,
-          RPAREN,
+          NOX_RPAREN,
           "'(' not closed"
         )) {
-        _NOX_DEBUG_LOG(
-          DEBUG_INFO,
+        NOX_DEBUG_LOG(
+          NOX_DEBUG_TRACE,
           "PARSER",
           "parse_primary",
           "current entrou no if de parênteses\n"
         );
-        __NoxParser_ast_free(node);
+        NoxParser_ast_free(node);
         return NULL;
       }
 
-      __NoxParser_advance(p, 0);
+      NoxParser_advance(p, 0);
       return node;
     } 
+    else if (
+      current->type == NOX_MINUS &&
+      (
+        NoxParser_match(p, NOX_LITERAL, 1) ||
+        NoxParser_match(p, NOX_IDENTIFIER, 1)
+      )
+    ) {
+      const NoxObject_token* next =
+        NoxParser_peek(p, 1);
+
+      if (next != NULL && 
+          next->type == NOX_LITERAL &&
+          ( 
+            next->literal_type == NOX_VALUE_INT_LITERAL ||
+            next->literal_type == NOX_VALUE_FLOAT_LITERAL
+          )
+      ) {
+        // Mounts node completely and returns
+        NoxObject_token* t =
+          NoxParser_peek(p, 0);
+        
+        t->length /*1 of minus + 'next' length*/ 
+          += next->length;
+
+        /* copies the literal type of 'next' token */
+        t->literal_type = next->literal_type;
+
+        node->type = NOX_AST_LITERAL;
+        node->data.token = t;
+
+        /* consumes operator and literal */
+        NoxParser_advance(p, 2);
+        return node;
+      }
+
+      else if (next != NULL && 
+               next->type == NOX_IDENTIFIER)
+      {
+        // Mounts node completely and returns
+        NoxObject_token* t =
+          NoxParser_peek(p, 0);
+
+        /* consumes operator and identifier */
+        NoxParser_advance(p, 2);
+
+        t->length += next->length;
+        t->literal_type = next->literal_type;
+
+        node->type = NOX_AST_UNARY;
+        node->data.token = t;
+
+        node->data.unary.token = t;
+        node->data.unary.operand = NOX_AST_MINUS;
+        node->data.unary.operation =
+          NoxParser_parse_primary_ex(p, "expression after '-'");
+
+        if (node->data.unary.operation == NULL)
+        { /* error already registered */
+          NoxParser_ast_free(node);
+          return NULL; }
+      }
+      else {
+        /* error -> expected expression */
+        if (error_ok) {
+          /* next token after minus */
+          NoxObject_token* anchor = 
+            NoxParser_peek(p, 1);
+          int steps = 2;
+
+          if (anchor == NULL ||
+              anchor->type == NOX_NEW_LINE ||
+              anchor->type == NOX_EOF_TOKEN)
+          {
+            anchor = current;
+            steps = 1;
+          }
+
+          NoxParser_advance(p, steps);
+
+          int c_start = anchor->column;
+          int c_end = anchor->column + anchor->length;
+
+          // The literal token holds only the content; highlight the quotes too.
+          if (
+            anchor->type == NOX_LITERAL &&
+            anchor->literal_type == NOX_VALUE_STRING_LITERAL
+          ) {
+            c_start -= 1;
+            c_end += 1;
+          }
+
+          while (
+            !NoxParser_match(p, NOX_EOF_TOKEN, 0) &&
+            !NoxParser_match(p, NOX_NEW_LINE, 0) &&
+            !NoxParser_match(p, NOX_SEMICOLON, 0)
+          ) {
+            c_end += NoxParser_peek(p, 0)->length;
+            NoxParser_advance(p, 0);
+          }
+
+          NoxError_free(
+            NoxParser_create_error(
+              p, NULL,
+              NOX_ERROR,
+              NOX_ERROR_SYNTAX,
+              anchor->line,
+              c_start,
+              c_end,
+              "unexpected expression after '-'"
+            )
+          );
+        }
+        NOX_MEM_FREE(node); 
+        return NULL; 
+      }
+    }
     else { 
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+      "PARSER",
+      "parse_primary_ex",
+      "token desconhecido\n"
+    );
+
     if (error_ok) {
-      if (!__NoxParser_expect(
-        p, 
-        EOF_TOKEN,
-        "expected expression after '%.*s'",
-        __NoxParser_peek(p, -1)->length,
-        __NoxParser_peek(p, -1)->start
-      )) { return NULL; }
+      char label[64];
+      NoxParser_token_label(current, label, sizeof(label));
 
-      __NoxError__* e =
-        __NoxParser_create_error(
-          p, ERROR_SYNTAX,
-          (int)current->line,
-          (int)current->column,
-          (int)(current->column),
-          "unexpected token '%.*s'",
-          (int)current->length, current->start
+      /*
+      Nox_NEW_LINE/EOF não têm largura visível: quando o erro é
+      contextual, ancora no token anterior (o operador).
+      */
+      NoxObject_token* anchor = current;
+      if (expected != NULL &&
+          (current->type == NOX_NEW_LINE ||
+           current->type == NOX_EOF_TOKEN)) {
+        NoxObject_token* prev = NoxParser_peek(p, -1);
+        if (prev != NULL &&
+            prev->type != NOX_NEW_LINE &&
+            prev->line == current->line)
+          { anchor = prev; }
+      }
+
+      NoxObject_error* e = NULL;
+
+      if (expected != NULL) {
+        e = NoxParser_create_error(
+          p, NULL,
+          NOX_ERROR,
+          NOX_ERROR_SYNTAX,
+          (int)anchor->line,
+          (int)anchor->column,
+          (int)(anchor->column + anchor->length),
+          "expected %s, found %s",
+          expected, label
         );
+      }
+      else {
+        e =
+        NoxParser_create_error(
+          p, NULL,
+          NOX_ERROR,
+          NOX_ERROR_SYNTAX,
+          (int)anchor->line,
+          (int)anchor->column,
+          (int)(anchor->column + anchor->length),
+          "unexpected %s",
+          label
+        );
+      }
 
-      if (e == NULL) { return NULL;}
+      if (e == NULL) { NOX_MEM_FREE(node); return NULL;}
 
-      _NOX_DEBUG_LOG(
-        DEBUG_VERIFY,
+      NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
         "PARSER",
         "parse_primary",
         "Registro: %p\n",
         (void*)e
       );
-      _NOX_DEBUG_LOG(
-        DEBUG_VERIFY,
+      NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
         "PARSER",
         "parse_primary",
         "Primeiro fatal: %p\n",
-        (void*)__NoxError_get_first(p->errors->registry)
+        (void*)NoxError_get_first(p->errors->registry)
       );
 
-      __NoxError_free(e);
-      _NOX_FREE(node); return NULL; 
+      NoxError_free(e);
+      NOX_MEM_FREE(node); return NULL; 
     }
-    else return NULL;
+    else { NOX_MEM_FREE(node); return NULL; }
   }
 
-  __NoxParser_advance(p, 0);
+  NoxParser_advance(p, 0);
   node->data.token = current;
   return node;
 } 
 
-
-
-/*
---------------------------------
--- AUXILIAR PARSING FUNCTIONS --
---------------------------------
-*/
-
-static inline __NoxAST_NODE*
-  __NoxParser_get_left_node(parser_info* p)
-  { return __NoxParser_parse_primary(p); }
-
-static inline __NoxAST_NODE*
-  __NoxParser_get_right_node(parser_info* p)
-  {
-    if (!__NoxParser_is_parserinfo_valid(p))
-      { return NULL; }
-    if (p->pos > 0 && 
-        p->count > 0 &&
-        __NoxParser_is_operator(&p->tokens[p->pos-1], 1, 1, 1, 1, 1))
-      { _NOX_DEBUG_LOG(
-          DEBUG_INFO,
-          "PARSER",
-          "parse_primary",
-          "OPERATOR; token type=%s | pos=%zu\n",
-          __NoxDebug_show_token(__NoxParser_peek(p, -1)),
-          p->pos
-        );
-        return __NoxParser_parse_primary(p); }
-    return NULL;
-  }
-
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxParser_get_ast_operator
-        ( parser_info* p, 
-          __NoxAST_OPERATOR* op) {
-    if (!__NoxParser_is_parserinfo_valid(p) || op == NULL) 
-      { return __NoxBool_FALSE_VALUE; }
-
-    else if (!__NoxParser_is_operator(&p->tokens[p->pos], 1, 1, 1, 1, 1))
-      { return __NoxBool_FALSE_VALUE; }
-
-    __NoxToken_TYPE t = p->tokens[p->pos]._type;
-
-    if (t == PLUS) *op = AST_PLUS;
-    else if (t == MINUS) *op = AST_MINUS;
-    else if (t == STAR) *op = AST_MULTIPLY;
-    else *op = AST_DIVIDE;
-
-    return __NoxBool_TRUE_VALUE;
-  }
-
-// --------------------------------
+static inline NoxObject_AST_node*
+  NoxParser_parse_primary(NoxObject_parser_info* p)
+    { return NoxParser_parse_primary_ex(p, NULL); }
 
 /*
-- Função: __NoxParser_parse_factor
+- Função: NoxParser_parse_factor
 
 - Parâmetros:
   @p - Informações do parser
@@ -733,10 +571,10 @@ precedência sobre adição e subtração.
   Se inválido: retorna NULL.
 
 2. Obtém o nó esquerdo usando
-__NoxParser_get_left_node.
+NoxParser_get_left_node.
   Se NULL: retorna NULL.
 
-3. Captura o token atual com __NoxParser_peek
+3. Captura o token atual com NoxParser_peek
 e guarda em $current.
   Se NULL: retorna $left.
 
@@ -747,10 +585,10 @@ um operador de multiplicação ou divisão.
   - Determina o operador AST correspondente.
   - Avança o parser para consumir o operador.
   - Obtém o operando direito usando
-    __NoxParser_get_right_node.
+    NoxParser_get_right_node.
   - Se o operando direito for NULL:
     libera $left e retorna NULL.
-  - Aloca um novo nó AST_BINARY.
+  - Aloca um novo nó Nox_AST_BINARY.
   - Associa $left, o operador e o operando direito.
   - Atualiza $left para o novo nó.
   - Atualiza $current com o próximo token.
@@ -762,11 +600,11 @@ da subárvore construída.
   - STAR
   - DIVIDE
   - Tokens consumidos por
-    __NoxParser_get_left_node e
-    __NoxParser_get_right_node.
+    NoxParser_get_left_node e
+    NoxParser_get_right_node.
 
 - Retorno:
-  * Ponteiro para o nó AST (__NoxAST_NODE*)
+  * Ponteiro para o nó AST (NoxObject_AST_node*)
   ! NULL
 
 - Notas:
@@ -777,70 +615,114 @@ da subárvore construída.
     de falha ao obter o operando direito
     ou alocar o novo nó.
 */
-static inline __NoxAST_NODE*
-  __NoxParser_parse_factor(parser_info* p) {
-    if (!__NoxParser_is_parserinfo_valid(p))
+static inline NoxObject_AST_node*
+  NoxParser_parse_factor(NoxObject_parser_info* p) {
+    if (!NoxParser_is_info_valid(p))
       { return NULL; }
 
-    _NOX_DEBUG_LOG(
-      DEBUG_INFO,
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO,
       "PARSER",
       "parse_factor",
       "pos=%zu | count=%zu\n",
       p->pos, p->count
     );
 
-    __NoxAST_NODE* left = __NoxParser_get_left_node(p);
+    NoxObject_AST_node* left = NoxParser_get_left_node(p);
     if (left == NULL) 
-      { _NOX_DEBUG_LOG(
-          DEBUG_ERROR,
+      { NOX_DEBUG_LOG(
+          NOX_DEBUG_ERROR,
           "PARSER",
           "parse_factor",
           "'left' is null\n"
         );
         return NULL; }
 
-    __NoxToken__* current = __NoxParser_peek(p, 0);
+    NoxObject_token* current = NoxParser_peek(p, 0);
     if (current == NULL)
       { return left; }
 
-    while(__NoxParser_is_operator(current, 0, 0, 1, 1, 1)) {
-      __NoxAST_OPERATOR op;
-      if (__NoxParser_is_operator(current, 0, 0, 1, 0, 0))
-      { op = AST_MULTIPLY; }
+    NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+      "PARSER",
+      "parse_factor",
+      "left=%s | token=%s | literal=%s\n",
+      NoxDebug_show_ast_type(left),
+      NoxDebug_show_token(current),
+      NoxDebug_show_token_type(current)
+    );
+
+    while(NoxParser_is_operator(current, 0, 0, 1, 1, 1)) {
+      Nox_ASTOperator op;
+      if (NoxParser_is_operator(current, 0, 0, 1, 0, 0))
+      { op = NOX_AST_MULTIPLY; }
       else if (
-        __NoxParser_is_operator(current, 0, 0, 0, 1, 0)
+        NoxParser_is_operator(current, 0, 0, 0, 1, 0)
       )
-      { op = AST_DIVIDE; }
-      else {op = AST_MODULE;}
+      { op = NOX_AST_DIVIDE; }
+      else {op = NOX_AST_MODULE;}
 
-      __NoxParser_advance(p, 0);
+      NoxObject_token* op_token = current;
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_VERIFY,
+        "PARSER",
+        "parse_factor",
+        "current=%s | token=%s | literal=%s\n",
+        (current == NULL) ? "NULL" : "ok",
+        NoxDebug_show_token(current),
+        NoxDebug_show_token_type(current)
+      );
 
-      __NoxAST_NODE* right = __NoxParser_get_right_node(p);
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_VERIFY,
+        "PARSER",
+        "parse_factor",
+        "op_token=%s",
+        (op_token == NULL) ? "NULL" : "ok"
+      );
+
+      if (op_token != NULL) {
+        NOX_DEBUG_LOG(
+          NOX_DEBUG_VERIFY,
+          "","",
+          " | start=%s | line=%zu | c_st=%zu | len=%zu",
+          op_token->start == NULL ? "NULL" : "ok",
+          op_token->line,
+          op_token->column,
+          op_token->length
+        );
+      }
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_VERIFY,
+        "", "", "\n"
+      );
+
+      NoxParser_advance(p, 0);
+
+      NoxObject_AST_node* right = NoxParser_get_right_node(p);
       if (right == NULL)
-        { __NoxParser_ast_free(left);
-          _NOX_DEBUG_LOG(
-            DEBUG_ERROR,
+        { NoxParser_ast_free(left);
+          NOX_DEBUG_LOG(
+            NOX_DEBUG_ERROR,
             "PARSER",
             "parse_factor",
             "'right' is null\n"
           );
           return NULL; }
 
-      __NoxAST_NODE* node = 
-        (__NoxAST_NODE*)_NOX_ALLOC(sizeof(__NoxAST_NODE));
+      NoxObject_AST_node* node = 
+        (NoxObject_AST_node*)NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
       if (node == NULL) 
-        { __NoxParser_ast_free(left);
-          __NoxParser_ast_free(right);
+        { NoxParser_ast_free(left);
+          NoxParser_ast_free(right);
           return NULL; }
 
-      node->_type = AST_BINARY;
+      node->type = NOX_AST_BINARY;
       node->data.binary.left = left;
       node->data.binary.op = op;
+      node->data.binary.op_token = op_token;
       node->data.binary.right = right;
 
       left = node;
-      current = __NoxParser_peek(p, 0);
+      current = NoxParser_peek(p, 0);
     }
 
     return left;
@@ -848,7 +730,7 @@ static inline __NoxAST_NODE*
 
 
 /*
-- Função: __NoxParser_parse_expression
+- Função: NoxParser_parse_expression
 
 - Parâmetros:
   @p        - Informações do parser
@@ -861,10 +743,10 @@ operações aritméticas de adição e subtração
 1. Valida @p
   Se inválido: retorna NULL
 
-2. Obtém $left usando __NoxParser_parse_factor
+2. Obtém $left usando NoxParser_parse_factor
   Se NULL: retorna NULL
 
-3. Coleta token atual com __NoxParser_peek e
+3. Coleta token atual com NoxParser_peek e
 guarda em $current
   se NULL: retorna $left
 
@@ -873,23 +755,23 @@ operador aditivo (+ ou -)
 
 5. Para cada operador:
   - Identifica operador AST via 
-    __NoxParser_get_ast_operator; se falso, 
+    NoxParser_get_ast_operator; se falso, 
     retorna NULL
   - Avança o parser
-  - Obtém $right usando __NoxParser_parse_factor;
+  - Obtém $right usando NoxParser_parse_factor;
     se NULL: libera $left e retorna NULL
   - Combina ambos em um novo nó AST do tipo 
-    AST_BINARY
+    Nox_AST_BINARY
 
 6. Retorna a árvore resultante $left
 
 - Consumo de tokens:
   - PLUS
   - MINUS
-  - Tokens de __NoxParser_parse_factor
+  - Tokens de NoxParser_parse_factor
 
 - Retorno:
-  * Ponteiro para o nó AST (__NoxAST_NODE*)
+  * Ponteiro para o nó AST (NoxObject_AST_node*)
   ! NULL
 
 - Notas:
@@ -897,72 +779,707 @@ operador aditivo (+ ou -)
   * Possui precendência menor que os fatores
     (multiplicação e divisão)
 */
-static inline __NoxAST_NODE*
-  __NoxParser_parse_expression(parser_info* p) {
-    if (!__NoxParser_is_parserinfo_valid(p))
+static inline NoxObject_AST_node*
+  NoxParser_parse_expression(NoxObject_parser_info* p) {
+    if (!NoxParser_is_info_valid(p))
       { return NULL; }
 
-    _NOX_DEBUG_LOG(
-      DEBUG_INFO,
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO,
       "PARSER",
       "parse_expression",
       "pos=%zu | count=%zu\n",
       p->pos, p->count
     );
 
-    __NoxAST_NODE* left =__NoxParser_parse_factor(p);
+    NoxObject_AST_node* left = NoxParser_parse_factor(p);
     if (left == NULL) 
-      { _NOX_DEBUG_LOG(
-          DEBUG_ERROR,
+      { NOX_DEBUG_LOG(
+          NOX_DEBUG_ERROR,
           "PARSER",
           "parse_expression",
           "'left' is null\n"
         );
         return NULL; }
 
-    __NoxToken__* current = __NoxParser_peek(p, 0);
+    NoxObject_token* current = NoxParser_peek(p, 0);
     if (current == NULL)
       { return left; }
 
-    while(__NoxParser_is_operator(current, 1, 1, 0, 0, 0)) {
-      __NoxAST_OPERATOR op;
-      if (!__NoxParser_get_ast_operator(p, &op)) 
-        { __NoxParser_ast_free(left);
+    NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+      "PARSER",
+      "parse_expression",
+      "left=%s | token=%s | literal=%s\n",
+      NoxDebug_show_ast_type(left),
+      NoxDebug_show_token(current),
+      NoxDebug_show_token_type(current)
+    );
+
+    while(NoxParser_is_operator(current, 1, 1, 0, 0, 0)) {
+      Nox_ASTOperator op;
+      if (!NoxParser_get_ast_operator(p, &op)) 
+        { NoxParser_ast_free(left);
           return NULL; }
 
-      __NoxParser_advance(p, 0);
+      NoxParser_advance(p, 0);
 
-      __NoxAST_NODE* right = __NoxParser_parse_factor(p);
+      NoxObject_token* op_token = current;
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_VERIFY,
+        "PARSER",
+        "parse_expression",
+        "current=%s | token=%s | literal=%s\n",
+        (current == NULL) ? "NULL" : "ok",
+        NoxDebug_show_token(current),
+        NoxDebug_show_token_type(current)
+      );
+
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_VERIFY,
+        "PARSER",
+        "parse_expression",
+        "op_token=%s",
+        (op_token == NULL) ? "NULL" : "ok"
+      );
+
+      if (op_token != NULL) {
+        NOX_DEBUG_LOG(
+          NOX_DEBUG_VERIFY,
+          "","",
+          " | start=%s | line=%zu | c_st=%zu | len=%zu",
+          op_token->start == NULL ? "NULL" : "ok",
+          op_token->line,
+          op_token->column,
+          op_token->length
+        );
+      }
+
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_VERIFY,
+        "", "", "\n"
+      );
+
+      NoxObject_AST_node* right = NoxParser_parse_factor(p);
       if (right == NULL)
-        { __NoxParser_ast_free(left);
-          _NOX_DEBUG_LOG(
-            DEBUG_ERROR,
+        { NoxParser_ast_free(left);
+          NOX_DEBUG_LOG(
+            NOX_DEBUG_ERROR,
             "PARSER",
             "parse_expression",
             "'right' is null\n"
           );
           return NULL; }
 
-      __NoxAST_NODE* node = 
-        (__NoxAST_NODE*)_NOX_ALLOC(sizeof(__NoxAST_NODE));
+      NoxObject_AST_node* node = 
+        (NoxObject_AST_node*)NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
       if (node == NULL) 
-        { __NoxParser_ast_free(left);
-          __NoxParser_ast_free(right);
+        { NoxParser_ast_free(left);
+          NoxParser_ast_free(right);
           return NULL; }
 
-      node->_type = AST_BINARY;
+      node->type = NOX_AST_BINARY;
       node->data.binary.left = left;
       node->data.binary.op = op;
+      node->data.binary.op_token = op_token;
       node->data.binary.right = right;
 
       left = node;
-      current = __NoxParser_peek(p, 0);
+      current = NoxParser_peek(p, 0);
     }
     return left;
   }
 
+
+
 /*
-- Função: __NoxParser_parse_statement
+- Função: NoxParser_parse_incdec
+
+- Parâmetros:
+  @p        - Informações do parser
+
+- Objetivo:
+Reconhecer as formas de incremento e decremento
+(x++, x--, ++x e --x) e transformá-las em um nó
+de atribuição equivalente a x = x +/- 1.
+
+- Funcionamento:
+1. Valida @p.
+   Se inválido: retorna NULL.
+
+2. Observa o token atual e o próximo para
+   decidir se o operador vem depois do
+   identificador ($incdec_after) ou antes dele.
+
+3. Se não houver Nox_INCREMENT/Nox_DECREMENT em nenhuma
+   das duas posições: retorna NULL sem consumir
+   tokens (a expressão não é um inc/dec).
+
+4. Se houver operador mas nenhum Nox_IDENTIFIER
+   imediatamente antes/depois: registra erro de
+   sintaxe e retorna NULL.
+
+5. Monta a subárvore:
+   - $one: nó Nox_AST_LITERAL com o literal '1';
+   - $ident_bin: Nox_AST_BINARY (identificador +/- 1);
+   - $ident_attr: Nox_AST_IDENTIFIER (alvo da escrita);
+   - $node: Nox_AST_ASSIGNMENT ligando $ident_attr a
+     $ident_bin.
+
+6. Consome dois tokens (identificador e operador)
+   e retorna $node.
+
+- Consumo de tokens:
+  - Nox_IDENTIFIER
+  - Nox_INCREMENT
+  - Nox_DECREMENT
+
+- Retorno:
+  * Ponteiro para o nó AST (NoxObject_AST_node*)
+  ! NULL
+
+- Notas:
+  * A checagem de tipo (ex.: x = "a"; x++) fica
+    para o executor; o parser só monta o nó.
+  * Em caso de falha de alocação, libera os nós
+    já criados antes de retornar NULL.
+*/
+static inline NoxObject_AST_node*
+  NoxParser_parse_incdec
+  (NoxObject_parser_info* p) 
+{
+  if (!NoxParser_is_info_valid(p))
+    { return NULL; }
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "parse_incdec",
+    "iniciado\n"
+  );
+
+  NoxObject_token* curr =
+    NoxParser_peek(p, 0);
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY | NOX_DEBUG_INFO,
+    "PARSER",
+    "parse_incdec",
+    "Token: '%s' | Texto: '%.*s' | Pos: %zu\n",
+    NoxDebug_show_token_type(curr),
+    (int)curr->length, curr->start,
+    p->pos
+  );
+
+  // === TEMP FLAGS FOR ADJUSTMENTS ===
+  Nox_BooleanType incdec_after = 
+    NOX_BOOL_FALSE;
+
+  Nox_BooleanType has_incdec =
+    NOX_BOOL_FALSE;
+
+  if (NoxParser_match(p, NOX_IDENTIFIER, 0)) 
+    { incdec_after = NOX_BOOL_TRUE; }
+  else if (
+    !NoxParser_match(p, NOX_INCREMENT, 0) &&
+    !NoxParser_match(p, NOX_DECREMENT, 0)
+  ) { // Current expression doesn't have increment
+      // or decrement token
+      return NULL; }
+  else
+    { has_incdec = NOX_BOOL_TRUE; }
+
+  if (
+    incdec_after &&
+    (
+      NoxParser_match(p, NOX_INCREMENT, 1) ||
+      NoxParser_match(p, NOX_DECREMENT, 1)
+    )
+  ) { has_incdec = NOX_BOOL_TRUE; }
+
+  // Default values for the temp flags are false,
+  // so it doesn't need a special if case
+  // ===== ======
+
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+    "PARSER",
+    "parse_incdec",
+    "has_incdec: %s | incdec_after: %s\n",
+    (has_incdec) ? "true" : "false",
+    (incdec_after) ? "true" : "false"
+  );
+
+  // inc/dec exists but identifier
+  // doesn't exists -> error
+  if (
+    has_incdec &&
+    (
+      !NoxParser_match(p, NOX_IDENTIFIER, 0) &&
+      !NoxParser_match(p, NOX_IDENTIFIER, 1)
+    )
+  ) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
+      "PARSER",
+      "parse_incdec",
+      "inc/dec sem identificador -> erro\n"
+    );
+    NoxError_free(
+      NoxParser_create_error(
+        p, NULL,
+        NOX_ERROR,
+        NOX_ERROR_SYNTAX,
+        curr->line,
+        curr->column,
+        curr->column + curr->length,
+        "expected identifier before/after expression"
+      )
+    );
+    return NULL;
+  }
+
+  if (!has_incdec) {
+    // Log of 'has_incdec' created previously
+    // just returns
+    return NULL;
+  }
+
+  /*
+  The type error like:
+  x = "a"
+  x++
+  TypeError: [...]
+  2 | x++
+       ^^
+
+  is implemented at executor, so the 
+  parser just skip it and mount the
+  node correctly
+  */
+
+  // Collects '++' or '--'
+  // flag 'has_incdec' already confirms
+  // the existence of the operation
+  NoxObject_token* operation =
+    (incdec_after)
+      ? NoxParser_peek(p, 1)
+      : NoxParser_peek(p, 0);
+
+  // Modifies 'curr' to token of identifier
+  if (!incdec_after)
+  { curr = NoxParser_peek(p, 1); }
+  // Doesn't uses 'else' because it already
+  // is the identifier
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "parse_incdec",
+    "criando estruturas principais\n"
+  );
+
+  // Now it can create a binary node to increment/decrement
+  static NoxObject_token one_token =
+    {
+      .type = NOX_LITERAL,
+      .literal_type = NOX_VALUE_INT_LITERAL,
+      .start = "1",
+      .length = 1
+    };
+
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+    "PARSER",
+    "parse_incdec",
+    "\ncriação: token OK"
+  );
+
+  NoxObject_AST_node* one = (NoxObject_AST_node*)
+    NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
+
+  if (one == NULL) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
+      "PARSER",
+      "parse_incdec",
+      "falha ao alocar 'one'\n"
+    );
+    return NULL;
+  }
+
+  one->type = NOX_AST_LITERAL;
+  one->data.token = &one_token;
+
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+    "", "",
+    "|one OK"
+  );
+
+  NoxObject_AST_node* ident_bin = (NoxObject_AST_node*)
+    NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
+
+  if (ident_bin == NULL) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
+      "PARSER",
+      "parse_incdec",
+      "falha ao alocar 'ident'\n"
+    );
+    NoxParser_ast_free(one);
+    return NULL;
+  }
+
+  ident_bin->type = NOX_AST_IDENTIFIER;
+  ident_bin->data.token = curr;
+
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+    "", "",
+    "|ident_bin OK"
+  );
+
+  NoxObject_AST_node* ident_attr = (NoxObject_AST_node*)
+    NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
+
+  if (ident_attr == NULL) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
+      "PARSER",
+      "parse_incdec",
+      "falha ao alocar 'ident'\n"
+    );
+    NoxParser_ast_free(one);
+    NoxParser_ast_free(ident_bin);
+    return NULL;
+  }
+
+  ident_attr->type = NOX_AST_IDENTIFIER;
+  ident_attr->data.token = curr;
+
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+    "", "",
+    "|ident_attr OK"
+  );
+
+  NoxObject_AST_node* bin = (NoxObject_AST_node*)
+    NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
+  if (bin == NULL) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
+      "PARSER",
+      "parse_incdec",
+      "falha ao alocar 'bin'\n"
+    );
+
+    NoxParser_ast_free(one);
+    NoxParser_ast_free(ident_bin);
+    NoxParser_ast_free(ident_attr);
+    return NULL;
+  }
+
+  bin->type = NOX_AST_BINARY;
+  bin->data.binary.left = ident_bin;
+  bin->data.binary.op_token = operation;
+  bin->data.binary.op = 
+    (operation->type == NOX_INCREMENT) 
+    ? NOX_AST_PLUS : NOX_AST_MINUS;
+  bin->data.binary.right = one;
+
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+    "", "",
+    "|bin OK\n"
+  );
+
+  NoxObject_AST_node* node = (NoxObject_AST_node*)
+    NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
+
+  if (node == NULL) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
+      "PARSER",
+      "parse_incdec",
+      "falha ao alocar 'node'\n"
+    );
+
+    NoxParser_ast_free(one);
+    NoxParser_ast_free(ident_bin);
+    NoxParser_ast_free(ident_attr);
+    NoxParser_ast_free(bin);
+    return NULL;
+  }
+
+  node->type = NOX_AST_ASSIGNMENT;
+  node->data.assignment.identifier = ident_attr;
+  node->data.assignment.value = bin;
+  node->data.assignment.explicit_type = NOX_BOOL_FALSE;
+  node->data.assignment.type = NOX_NONE_VALUE;
+
+  // Consumes identifier and inc/dec
+  NoxParser_advance(p, 2);
+
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+    "PARSER",
+    "parse_incdec",
+    "----- NODE VERIFY (needs 'draw' flag at debug) -----\n"
+  );
+  NoxDebug_show_ast(node);
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+    "PARSER",
+    "parse_incdec",
+    "-----------------------\n"
+  );
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "parse_incdec",
+    "finalizado\n"
+  );
+  return node;
+}
+
+/*
+- Função: NoxParser_parse_compound_assignment
+
+- Parâmetros:
+  @p        - Informações do parser
+
+- Objetivo:
+Analisar e construir instruções completas 
+da linguagem, como atribuições
+compostas.
+
+- Funcionamento:
+1. Valida @p
+  Se inválido: retorna NULL
+
+2. Consome identificador com NoxParser_parse_primary_ex
+  Se NULL: retorna NULL
+
+3. Verifica possível declaração de variável com match('|')
+  Se sim: erro "cannot declare identifier '%.*s' with arithmetic assign operator '%s'"
+
+
+
+- Consumo de tokens:
+  - Nox_IDENTIFIER
+  - PLUS_ASSIGN
+  - MINUS_ASSIGN
+  - STAR_ASSIGN
+  - SLASH_ASSIGN
+  - PERCENT_ASSIGN
+  - Tokens de NoxParser_parse_primary
+  - Tokens de NoxParser_parse_expression
+
+- Retorno:
+  * Ponteiro para o nó AST (NoxObject_AST_node*)
+  ! NULL
+*/
+
+static inline NoxObject_AST_node*
+  NoxParser_parse_compound_assignment
+  (NoxObject_parser_info* p) 
+{ if (!NoxParser_is_info_valid(p))
+    { return NULL; }
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "parse_compound_assignment",
+    "Iniciado\n"
+  );
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "parse_compound_assignment",
+    "consuming identifier\n"
+  );
+  NoxObject_AST_node* key =
+    NoxParser_parse_primary_ex(p, "identifier");
+
+  if (key == NULL) 
+    { NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR,
+        "PARSER",
+        "parse_compound_assignment",
+        "error while consuming identifier\n"
+      );
+      return NULL; }
+
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY | NOX_DEBUG_INFO,
+    "PARSER",
+    "parse_compound_assignment",
+    "identifier=%s\n",
+    NoxDebug_show_ast_type(key)
+  );
+
+  /*
+  Compound assignments don't require explicit 
+  type checking or declaration because it 
+  doesn't declares anything
+
+  It justs make a little check to create a error
+  "cannot declare with operator '+='", for example
+  */
+
+  NoxParser_jump_newlines(p);
+
+  /*
+  'parse_program' can  identificate the sequence
+  NOX_IDENTIFIER - NOX_PIPE and execute NoxParser_
+  parse_assignment
+
+  It already does an error for try of declaration
+  with arithmetic assignment operator:
+  "expected '=', found '*operator*'"
+  */
+
+  NoxObject_token* op =
+    NoxParser_peek(p, 0);
+
+  if (!NoxParser_is_assign_operator
+      (op, 0, 1, 1, 1, 1, 1)) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
+      "PARSER",
+      "parse_compound_assignment",
+      "operador não é compatível com a função chamada\n"
+    );
+
+    NoxParser_ast_free(key);
+    return NULL;
+  }
+
+  NoxParser_advance(p, 1); // consumes operator
+  NoxParser_jump_newlines(p);
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "parse_compound_assignment",
+    "consumindo valor\n"
+  );
+  NoxObject_AST_node* value =
+    NoxParser_parse_logical_or(p);
+
+  if (value == NULL) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
+      "PARSER",
+      "parse_compound_assignment",
+      "falha ao consumir valor\n"
+    );
+
+    NoxParser_ast_free(key);
+    return NULL; 
+  }
+
+  // AST operator identification
+  Nox_ASTOperator ast_op;
+  if (op->type == NOX_PLUS_ASSIGN)
+    { ast_op = NOX_AST_PLUS; }
+  else if (op->type == NOX_MINUS_ASSIGN)
+    { ast_op = NOX_AST_MINUS; }
+  else if (op->type == NOX_STAR_ASSIGN)
+    { ast_op = NOX_AST_MULTIPLY; }
+  else if (op->type == NOX_SLASH_ASSIGN)
+    { ast_op = NOX_AST_DIVIDE; }
+  else
+    { ast_op = NOX_AST_MODULE; }
+
+  // Structures creation
+  // 1. Identifier
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "parse_compound_assignment",
+    "alocando identifier\n"
+  );
+  NoxObject_AST_node* identifier = (NoxObject_AST_node*) \
+    NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
+  if (identifier == NULL) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
+      "PARSER",
+      "parse_compound_assignment",
+      "falha ao alocar identifier\n"
+    );
+
+    NoxParser_ast_free(key);
+    NoxParser_ast_free(value);
+    return NULL;
+  }
+
+  identifier->type = NOX_AST_IDENTIFIER;
+  identifier->data.token = key->data.token;
+
+  // 2. value - arithmetic expression
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "parse_compound_assignment",
+    "alocando valor\n"
+  );
+  NoxObject_AST_node* value_node = (NoxObject_AST_node*) \
+    NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
+
+  if (value_node == NULL) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
+      "PARSER",
+      "parse_compound_assignment",
+      "falha ao alocar valor\n"
+    );
+
+    NoxParser_ast_free(key);
+    NoxParser_ast_free(identifier);
+    NoxParser_ast_free(value);
+    return NULL; 
+  }
+
+  value_node->type = NOX_AST_BINARY;
+
+  value_node->data.binary.left = identifier;
+  value_node->data.binary.right = value;
+  value_node->data.binary.op_token = op;
+  value_node->data.binary.op = ast_op;
+
+
+  // 3. Main node
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "parse_compound_assignment",
+    "alocando node\n"
+  );
+  NoxObject_AST_node* node = (NoxObject_AST_node*) \
+    NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
+
+  if (node == NULL) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
+      "PARSER",
+      "parse_compound_assignment",
+      "falha ao alocar node\n"
+    );
+
+    NoxParser_ast_free(key);
+
+    NoxParser_ast_free(identifier);
+    NoxParser_ast_free(value_node);
+    NoxParser_ast_free(value);
+    return NULL; 
+  }
+
+  node->type = NOX_AST_ASSIGNMENT;
+
+  node->data.assignment.identifier = key;
+  node->data.assignment.value = value_node;
+
+  node->data.assignment.explicit_type 
+    = NOX_BOOL_FALSE;
+  node->data.assignment.type = NOX_NONE_VALUE;
+
+  return node;
+}
+
+/*
+- Função: NoxParser_parse_statement
 
 - Parâmetros:
   @p        - Informações do parser
@@ -980,7 +1497,7 @@ da linguagem, como atribuições
   Se sim: registra erro de atribuição inesperada 
     e retorna NULL
 
-3. Consome identificador com __NoxParser_parse_primary
+3. Consome identificador com NoxParser_parse_primary
   Se NULL: retorna NULL
 
 4. Verifica se token atual é um sinal de atribuição
@@ -988,7 +1505,7 @@ da linguagem, como atribuições
 
 5. Consome o sinal de atribuição
 
-6. Consome valor com __NoxParser_parse_expression
+6. Consome valor com NoxParser_parse_expression
   Se NULL: libera $identifier e retorna NULL
 
 7. Verifica se token final é '\n' ou EOF
@@ -996,85 +1513,126 @@ da linguagem, como atribuições
     expressão, libera $identifier e $value e
     retorna NULL
 
-8. Cria novo nó AST cujo tipo é AST_ASSIGNMENT
+8. Cria novo nó AST cujo tipo é Nox_AST_ASSIGNMENT
 e atribui $identifier e $value ao nó
 
 9. Retorna nó AST
 
 - Consumo de tokens:
-  - IDENTIFIER
+  - Nox_IDENTIFIER
   - ASSIGN
-  - Tokens de __NoxParser_parse_primary
-  - Tokens de __NoxParser_parse_expression
+  - Tokens de NoxParser_parse_primary
+  - Tokens de NoxParser_parse_expression
 
 - Retorno:
-  * Ponteiro para o nó AST (__NoxAST_NODE*)
+  * Ponteiro para o nó AST (NoxObject_AST_node*)
   ! NULL
 */
-static inline __NoxAST_NODE*
-  __NoxParser_parse_statement(parser_info* p) 
-{ if (!__NoxParser_is_parserinfo_valid(p))
+static inline NoxObject_AST_node*
+  NoxParser_parse_statement(NoxObject_parser_info* p) 
+{ if (!NoxParser_is_info_valid(p))
     { return NULL; }
 
-  if (!__NoxParser_match(p, IDENTIFIER, 0)) {
-    if (__NoxParser_match(p, ASSIGN, 0)) {
-      _NOX_DEBUG_LOG(
-        DEBUG_VERIFY,
-        "PARSER",
-        "parse_statement",
-        "erro de '=' inesperado"
-      );
+  if (
+    NoxParser_match(p, NOX_IDENTIFIER, 0) &&
+    NoxParser_is_assign_operator(
+      NoxParser_peek(p, 1),
+      0, 1, 1, 1, 1, 1
+    )
+  ) {
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+      "PARSER",
+      "parse_statement",
+      "operação de atribuição composta detectada\n"
+    );
 
-      __NoxParser_expect(
-        p,
-        IDENTIFIER,
-        "unexpected '='; expected identifier"
-      );
-    }
-    return NULL;
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_TRACE,
+      "PARSER",
+      "parse_statement",
+      "iniciando 'parse_compound_assignment'\n"
+    );
+
+    return NoxParser_parse_compound_assignment(p);
   }
 
-  _NOX_DEBUG_LOG(
-    DEBUG_VERIFY,
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
     "PARSER",
     "parse_statement",
     "consuming identifier\n"
   );
-  __NoxAST_NODE* identifier =
-    __NoxParser_parse_primary(p);
+  NoxObject_AST_node* identifier =
+    NoxParser_parse_primary_ex(p, "identifier");
 
   if (identifier == NULL) 
-    { _NOX_DEBUG_LOG(
-        DEBUG_ERROR,
+    { NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR,
         "PARSER",
         "parse_statement",
         "error while consuming identifier\n"
       );
       return NULL; }
 
+  const NoxObject_token* debug_identifier_token =
+      NoxParser_peek(p, -1);
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY | NOX_DEBUG_INFO,
+    "PARSER",
+    "parse_statement",
+    "identifier=%s | token=%s\n",
+    NoxDebug_show_ast_type(identifier),
+    NoxDebug_show_token(debug_identifier_token)
+  );
+
+  NoxParser_jump_newlines(p);
+
   /*
   Verifica se o tipo é explícito
   Se sim: guarda
   Se não: continua
   */
-  __NoxVar_value_type decl_type = NONE_VALUE;
-  __NoxValue_BOOLEAN_TYPE explicit_t = 
-      __NoxBool_FALSE_VALUE;
-  if (__NoxParser_match(p, PIPE, 0)) {
-    explicit_t = __NoxBool_TRUE_VALUE;
-    const __NoxToken__* t =
-      __NoxParser_advance(p, 1);
+  Nox_ValueType decl_type = NOX_NONE_VALUE;
+  Nox_BooleanType explicit_t = 
+      NOX_BOOL_FALSE;
+  if (NoxParser_match(p, NOX_PIPE, 0)) {
+    explicit_t = NOX_BOOL_TRUE;
+    const NoxObject_token* t =
+      NoxParser_advance(p, 1);
 
-    if (!__NoxParser_expect(
+    if (t == NULL)
+      { NoxParser_ast_free(identifier);
+        return NULL; }
+
+    if (t->type == NOX_LITERAL &&
+        t->literal_type == NOX_VALUE_NULL_LITERAL) {
+      NoxObject_error* e =
+        NoxParser_create_error(
+          p, NULL,
+          NOX_ERROR,
+          NOX_ERROR_SEMANTIC,
+          t->line,
+          t->column,
+          t->column + t->length,
+          "cannot declare a variable with fixed type 'null'"
+        );
+
+      NoxError_free(e);
+      NoxParser_ast_free(identifier);
+      return NULL;
+    }
+
+    NoxParser_jump_newlines(p);
+
+    if (!NoxParser_expect(
       p, 
-      IDENTIFIER, 
+      NOX_IDENTIFIER, 
       "invalid type '%.*s'",
       t->length, t->start))
-    { __NoxParser_ast_free(identifier); 
+    { NoxParser_ast_free(identifier); 
       return NULL; }
-    char* key = (char*)_NOX_ALLOC(t->length + 1);
+    char* key = (char*)NOX_MEM_ALLOC(t->length + 1);
     if (key == NULL)
-      { __NoxParser_ast_free(identifier); return NULL; }
+      { NoxParser_ast_free(identifier); return NULL; }
 
     memcpy(key, t->start, t->length);
     key[t->length] = '\0';
@@ -1082,37 +1640,38 @@ static inline __NoxAST_NODE*
       t->length == 3 &&
       strcmp(key, "int") == 0
     ) {
-      decl_type = INT_VALUE;
+      decl_type = NOX_INT_VALUE;
     }
     else if (
       t->length == 5 &&
       strcmp(key, "float") == 0
     ) {
-      decl_type = FLOAT_VALUE;
+      decl_type = NOX_FLOAT_VALUE;
     }
     else if (
-      t->length == 6 &&
-      strcmp(key, "string") == 0
+      t->length == 3 &&
+      strcmp(key, "str") == 0
     ) {
-      decl_type = STRING_VALUE;
+      decl_type = NOX_STRING_VALUE;
     }
     else if (
       t->length == 4 &&
       strcmp(key, "null") == 0
     ) {
-      decl_type = NULL_VALUE;
+      decl_type = NOX_NULL_VALUE;
     }
     else if (
       t->length == 4 && 
       strcmp(key, "bool") == 0
     ) {
-      decl_type = BOOL_VALUE;
+      decl_type = NOX_BOOL_VALUE;
     }
     else {
-      __NoxError__* e =
-        __NoxParser_create_error(
-          p,
-          ERROR_TYPE,
+      NoxObject_error* e =
+        NoxParser_create_error(
+          p, NULL,
+          NOX_ERROR,
+          NOX_ERROR_TYPE,
           t->line,
           t->column,
           t->column + t->length,
@@ -1120,131 +1679,206 @@ static inline __NoxAST_NODE*
           key
         );
 
-      __NoxError_free(e);
-      __NoxParser_ast_free(identifier);
-      _NOX_FREE(key);
+      NoxError_free(e);
+      NoxParser_ast_free(identifier);
+      NOX_MEM_FREE(key);
       return NULL;
     }
 
-    _NOX_FREE(key);
-    __NoxParser_advance(p, 1);
+    NOX_MEM_FREE(key);
+    NoxParser_advance(p, 1);
 
-    if (!__NoxParser_expect(
+    NoxParser_jump_newlines(p);
+
+    if (!NoxParser_expect(
       p,
-      PIPE,
+      NOX_PIPE,
       "expected '|'"
-    )) { __NoxParser_ast_free(identifier); return NULL; }
+    )) { NoxParser_ast_free(identifier); return NULL; }
     else {
-      __NoxParser_advance(p, 1);
+      NoxParser_advance(p, 1);
     }
   }
 
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
+  NoxParser_jump_newlines(p);
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
     "PARSER",
     "parser_statement",
     "identifier consumed\n"
   );
 
 
-  _NOX_DEBUG_LOG(
-    DEBUG_VERIFY,
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
     "PARSER",
     "parse_statement",
     "consuming assign\n"
   );
-  if (!__NoxParser_match(p,ASSIGN, 0)) {
-    _NOX_DEBUG_LOG(
-        DEBUG_ERROR,
+  if (!NoxParser_match(p,NOX_ASSIGN, 0)) {
+    NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR,
         "PARSER",
         "parse_statement",
         "error while consuming '='\n"
       );
-    __NoxParser_ast_free(identifier);
+
+    const NoxObject_token* t =
+      NoxParser_peek(p, 0);
+
+    char buffer[32];
+    NoxParser_token_label(t, buffer, sizeof(buffer));
+
+    NoxError_free(
+      NoxParser_create_error(
+        p, NULL,
+        NOX_ERROR,
+        NOX_ERROR_SYNTAX,
+        t->line,
+        t->column,
+        t->column + t->length,
+        "expected '=', found %s",
+        buffer
+      )
+    );
+
+    NoxParser_ast_free(identifier);
     return NULL;
   }
-  __NoxParser_advance(p, 1);
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
+  NoxParser_advance(p, 1);
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
     "PARSER",
     "parse_statement",
     "assign ('=') consumed\n"
   );
+  
 
-  _NOX_DEBUG_LOG(
-    DEBUG_VERIFY,
+  NoxParser_jump_newlines(p);
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
     "PARSER",
     "parse_statement",
     "consuming value\n"
   );
-  __NoxAST_NODE* value =
-    __NoxParser_parse_expression(p);
+  NoxObject_AST_node* value =
+    NoxParser_parse_logical_or(p);
   if (value == NULL) {
-    _NOX_DEBUG_LOG(
-        DEBUG_ERROR,
+    NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR,
         "PARSER",
         "parse_statement",
         "error while consuming value\n"
       );
-    __NoxParser_ast_free(identifier);
+    NoxParser_ast_free(identifier);
     return NULL;
   }
 
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
     "PARSER",
     "parser_statement",
     "value consumed\n"
   );
 
-  if (!__NoxParser_match(p, NEW_LINE, 0) &&
-      !__NoxParser_match(p, EOF_TOKEN, 0)) {
+  /*
+  ex: x = 10;
+            ^ 
+  useless token; can use \n by the way.
+  emits a warning and doesn't return
+  */
+  if (
+    NoxParser_match(p, NOX_SEMICOLON, 0) &&
+    (
+      NoxParser_match(p, NOX_NEW_LINE, 1) ||
+      NoxParser_match(p, NOX_RBRACE, 1) ||
+      NoxParser_match(p, NOX_EOF_TOKEN, 1)
+    )
+  ) {
+    NoxObject_token* t =
+      NoxParser_peek(p, 0); // ';'
 
-    _NOX_DEBUG_LOG(
-      DEBUG_ERROR,
+    int col_end = t->column + t->length;
+    int i = 1;
+    while (NoxParser_match(p, NOX_SEMICOLON, i)) 
+      { col_end++; i++; }
+
+    if (t != NULL) {
+      NoxError_free(
+        NoxParser_create_error(
+          p, NULL,
+          NOX_WARNING,
+          NOX_ERROR_WARNING,
+          t->line,
+          t->column,
+          col_end,
+          "unnecessary semicolon; %s instead",
+          (NoxParser_match(p, NOX_NEW_LINE, 1))
+          ? "use newline"
+          : "remove it"
+        )
+      );
+    }
+  }
+
+  else if (
+    !NoxParser_match(p, NOX_NEW_LINE, 0) &&
+    !NoxParser_match(p, NOX_EOF_TOKEN, 0) &&
+    !NoxParser_match(p, NOX_SEMICOLON, 0) &&
+    !NoxParser_match(p, NOX_RBRACE, 0)
+  ) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_ERROR,
       "PARSER",
       "parse_statement",
-      "unexpected token %s",
-      (__NoxParser_match(p,NEW_LINE,0) ? "'\\n'" : "EOF")
+      "unexpected token"
     );
 
     if (p->errors != NULL && p->errors->registry != NULL)
     {
-      __NoxToken__* t =
-        __NoxParser_advance(p, 1);
+      NoxObject_token* t =
+        NoxParser_peek(p, 0);
 
-      char msg[64];
-      snprintf(msg, sizeof(msg),
-        "unexpected token '%.*s' after assignment",
-        (int)t->length, t->start
-      );
+      if (t != NULL) {
+        char label[64];
+        NoxParser_token_label(t, label, sizeof(label));
 
-      __NoxParser_expect(
-        p,
-        NEW_LINE,
-        msg
-      );
-      __NoxParser_expect(
-        p,
-        EOF_TOKEN,
-        msg
-      );
+        /*
+        Um único erro, criado direto: passar uma mensagem
+        já pronta como 'format' de expect reinterpreta '%'
+        do lexema como especificador.
+        */
+        NoxObject_error* e =
+          NoxParser_create_error(
+            p, NULL,
+            NOX_ERROR,
+            NOX_ERROR_SYNTAX,
+            (int)t->line,
+            (int)t->column,
+            (int)(t->column + t->length),
+            "expected end of statement, found %s",
+            label
+          );
+        if (e != NULL)
+          { NoxError_free(e); }
+      }
     }
 
-    __NoxParser_ast_free(identifier);
-    __NoxParser_ast_free(value);
+    NoxParser_ast_free(identifier);
+    NoxParser_ast_free(value);
     return NULL;
   }
 
-  __NoxAST_NODE* node = (__NoxAST_NODE*) \
-    _NOX_ALLOC(sizeof(__NoxAST_NODE));
+  NoxObject_AST_node* node = (NoxObject_AST_node*) \
+    NOX_MEM_ALLOC(sizeof(NoxObject_AST_node));
   if (node == NULL) {
-    __NoxParser_ast_free(identifier);
-    __NoxParser_ast_free(value);
+    NoxParser_ast_free(identifier);
+    NoxParser_ast_free(value);
     return NULL; 
   }
 
-  node->_type = AST_ASSIGNMENT;
+  node->type = NOX_AST_ASSIGNMENT;
   node->data.assignment.identifier = identifier;
   node->data.assignment.value = value;
 
@@ -1255,849 +1889,7 @@ static inline __NoxAST_NODE*
 
 
 /*
-=========================
-===    CONDITIONAL    ===
-=========================
-- Contém funções que envolvem tokens condicionais:
-  IF,
-  ELSE,
-  EQUAL,
-  NOT_EQUAL,
-  GREATER,
-  LESS,
-  GREATER_EQUAL,
-  LESS_EQUAL
-*/
-/*
-- Função: __NoxParser_parse_comparison
-
-- Parâmetros:
-  @p        - Informações do parser
-
-- Objetivo:
-Analisar uma condição e retornar um
-nó relativo a ela
-
-- Funcionamento:
-1. Valida @p
-  Se inválido: retorna NULL
-
-2. Obtém $left com __NoxParser_parse_expression
-  Se NULL: retorna NULL
-
-3. Coleta $current com __NoxParser_peek
-  Se NULL: retorna $left
-
-4. Inicia loop principal
-  - Identifica operador lógico
-  - Consome-o
-  - Obtém $right com __NoxParser_parse_expression
-    Se NULL: retorna NULL
-  - Aloca nó AST $node
-    Se NULL: retorna NULL
-  - Configura $node
-  - Atribui $node a $left
-  - Atribui o token atual a $current
-
-5. Retorna $left
-
-- Consumo de tokens:
-  - EQUAL
-  - NOT_EQUAL
-  - GREATER
-  - LESS
-  - GREATER_EQUAL
-  - LESS_EQUAL
-  - Tokens de __NoxParser_parse_expression
-
-- Retorno:
-  * Ponteiro para o nó AST (__NoxAST_NODE*)
-  ! NULL
-
-- Notas:
-  * Implementa associatividade à esquerda.
-  * Possui precendência menor que operadores aritméticos
-*/
-static inline __NoxAST_NODE*                                                                                           
-  __NoxParser_parse_comparison(parser_info* p)                                                                           
-  {                      
-    if (!__NoxParser_is_parserinfo_valid(p))
-      { return NULL; }
-
-    __NoxAST_NODE* left = __NoxParser_parse_expression(p);                                                             
-    if (left == NULL) return NULL;
-
-    __NoxToken__* current = __NoxParser_peek(p, 0);                                                                    
-    if (current == NULL) return left;                                                                                  
-
-    while (                                                                                                            
-      current->_type == EQUAL ||                                                                                     
-      current->_type == NOT_EQUAL ||
-      current->_type == LESS ||
-      current->_type == GREATER ||
-      current->_type == LESS_EQUAL ||
-      current->_type == GREATER_EQUAL
-    ) {
-      __NoxAST_OPERATOR op = AST_EQUAL; /* default seguro */
-      switch (current->_type) {                                                                                      
-        case EQUAL:         op = AST_EQUAL; break;
-        case NOT_EQUAL:     op = AST_NOT_EQUAL; break;
-        case LESS:          op = AST_LESS; break;                                                                  
-        case GREATER:       op = AST_GREATER; break;                                                               
-        case LESS_EQUAL:    op = AST_LESS_EQUAL; break;                                                            
-        case GREATER_EQUAL: op = AST_GREATER_EQUAL; break;                                                         
-          default: break;                                                                                            
-      }                                                                                                              
-
-      __NoxParser_advance(p, 0);
-
-      __NoxAST_NODE* right = __NoxParser_parse_expression(p);
-      if (right == NULL) {
-        __NoxParser_ast_free(left);
-        __NoxParser_ast_free(right);
-        return NULL;
-      }
-
-      __NoxAST_NODE* node = (__NoxAST_NODE*)
-        _NOX_ALLOC(sizeof(__NoxAST_NODE));
-      if (node == NULL) {
-        __NoxParser_ast_free(left);
-        __NoxParser_ast_free(right);
-        return NULL;
-      }
-      node->_type = AST_BINARY;
-      node->data.binary.left = left;
-      node->data.binary.op = op;
-      node->data.binary.right = right;
-
-      left = node;
-      current = __NoxParser_peek(p, 0);
-    }
-
-    return left;
-  }
-
-
-static inline __NoxAST_NODE*
-  __NoxParser_parse_logical_and
-    (parser_info* p)
-{
-  if (!__NoxParser_is_parserinfo_valid(p))
-    { return NULL;}
-
-  __NoxAST_NODE* left = 
-    __NoxParser_parse_comparison(p);
-  if (left == NULL)
-    { return NULL; }
-
-  __NoxAST_NODE* node = NULL;
-  while (__NoxParser_peek(p, 0)->_type == AND) {
-    __NoxParser_advance(p, 0); // consome 'and'
-
-    __NoxAST_NODE* right = __NoxParser_parse_comparison(p);
-    if (right == NULL)
-      { __NoxParser_ast_free(left);
-        return NULL; }
-
-    __NoxAST_OPERATOR op = AST_AND;
-
-    node = (__NoxAST_NODE*)
-      _NOX_ALLOC(sizeof(__NoxAST_NODE));
-    if (node == NULL) {
-      __NoxParser_ast_free(left);
-      __NoxParser_ast_free(right);
-      return NULL;
-    }
-
-    node->_type = AST_BINARY;
-    node->data.binary.left = left;
-    node->data.binary.op = op;
-    node->data.binary.right = right;
-
-    left = node;
-  }
-  return left;
-}
-
-static inline __NoxAST_NODE*
-  __NoxParser_parse_logical_or
-    (parser_info* p)
-{
-  if (!__NoxParser_is_parserinfo_valid(p))
-    { return NULL; }
-
-  __NoxAST_NODE* left = 
-    __NoxParser_parse_logical_and(p);
-  if (left == NULL)
-    { return NULL; }
-
-  while (__NoxParser_peek(p, 0)->_type == OR) {
-    __NoxParser_advance(p, 0); // consome 'or'  <<-- FIX
-
-    __NoxAST_NODE* right = __NoxParser_parse_logical_and(p);
-    if (right == NULL)
-      { __NoxParser_ast_free(left);
-        return NULL; }
-
-    __NoxAST_OPERATOR op = AST_OR;
-
-    __NoxAST_NODE* node = (__NoxAST_NODE*)
-      _NOX_ALLOC(sizeof(__NoxAST_NODE));
-    if (node == NULL) {
-      __NoxParser_ast_free(left);
-      __NoxParser_ast_free(right);
-      return NULL;
-    }
-
-    node->_type = AST_BINARY;
-    node->data.binary.left = left;
-    node->data.binary.op = op;
-    node->data.binary.right = right;
-
-    left = node;
-  }
-  return left;
-}
-
-
-
-/*
-- Função: __NoxParser_parse_condition
-
-- Parâmetros:
-  @p        - Informações do parser
-
-- Objetivo:
-Analisar e construir nós AST para uma
-condição
-
-- Funcionamento:
-
-- Consumo de tokens:
-  - Tokens de __NoxParser_parse_comparison
-
-- Retorno:
-  * Ponteiro para o nó AST (__NoxAST_NODE*)
-  ! NULL
-
-- Notas:
-  * Implementa associatividade à esquerda.
-*/
-
-// Destrutor para bloco de condição
-static inline void
-  __NoxParser_condition_destructor(void* element)
-{
-  if (element == NULL) return;
-
-  __NoxParser_ast_free(*(__NoxAST_NODE**)element);
-}
-
-// Copier para bloco de condição
-// Recebe @dest e @src como endereços de slots
-// do tipo __NoxAST_NODE* (é o que __NoxDynaArr_push
-// passa: (char*)data + n*element_size, com
-// element_size == sizeof(__NoxAST_NODE*)).
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxParser_condition_copier(
-    void* dest, const void* src
-  ) {
-  if (dest == NULL || src == NULL)
-    { return __NoxBool_FALSE_VALUE; }
-
-  __NoxAST_NODE* s = *(__NoxAST_NODE* const *)src;
-  if (s == NULL) {
-    *(__NoxAST_NODE**)dest = NULL;
-    return __NoxBool_TRUE_VALUE;
-  }
-
-  __NoxAST_NODE* d = (__NoxAST_NODE*)
-    _NOX_ALLOC(sizeof(__NoxAST_NODE));
-  if (d == NULL)
-    { return __NoxBool_FALSE_VALUE; }
-
-  d->_type = s->_type;
-  d->data = s->data;
-
-  switch (s->_type) {
-    case AST_LITERAL:
-    case AST_IDENTIFIER:
-    case AST_UNARY:
-      d->data.token = s->data.token;
-      break;
-
-    case AST_BINARY:
-      d->data.binary.op = s->data.binary.op;
-      if (
-        !__NoxParser_condition_copier(
-          (void*)&d->data.binary.left,
-          (void*)&s->data.binary.left
-        ) ||
-        !__NoxParser_condition_copier(
-          (void*)&d->data.binary.right,
-          (void*)&s->data.binary.right
-        )
-      ) {
-        __NoxParser_ast_free(d);
-        return __NoxBool_FALSE_VALUE;
-      }
-      break;
-
-    case AST_ASSIGNMENT:
-      d->data.assignment.type          = s->data.assignment.type;
-      d->data.assignment.explicit_type = s->data.assignment.explicit_type;
-      if (
-        !__NoxParser_condition_copier(
-          (void*)&d->data.assignment.identifier,
-          (void*)&s->data.assignment.identifier
-        ) ||
-        !__NoxParser_condition_copier(
-          (void*)&d->data.assignment.value,
-          (void*)&s->data.assignment.value
-        )
-      ) {
-        __NoxParser_ast_free(d);
-        return __NoxBool_FALSE_VALUE;
-      }
-      break;
-
-    case AST_IF: {
-      if (
-        !__NoxParser_condition_copier(
-          (void*)&d->data.if_statement.condition,
-          (void*)&s->data.if_statement.condition
-        )
-      ) {
-        __NoxParser_ast_free(d);
-        return __NoxBool_FALSE_VALUE;
-      }
-
-      d->data.if_statement.then_branch = NULL;
-      d->data.if_statement.else_branch = NULL;
-
-      if (s->data.if_statement.then_branch != NULL) {
-        __NoxDynaArr__* tb = __NoxDynaArr_create(
-          sizeof(__NoxAST_NODE*),
-          __NoxParser_condition_copier,
-          __NoxParser_condition_destructor,
-          NULL
-        );
-        if (tb == NULL) {
-          __NoxParser_ast_free(d);
-          return __NoxBool_FALSE_VALUE;
-        }
-
-        for (size_t i = 0; i < s->data.if_statement.then_branch->count; i++) {
-          void* src_slot = (char*)s->data.if_statement.then_branch->data
-                           + i * s->data.if_statement.then_branch->element_size;
-          __NoxAST_NODE* child = *(__NoxAST_NODE**)src_slot;
-
-          if (!__NoxDynaArr_push(tb, &child, sizeof(__NoxAST_NODE*))) {
-            __NoxDynaArr_free(tb);
-            __NoxParser_ast_free(d);
-            return __NoxBool_FALSE_VALUE;
-          }
-        }
-
-        d->data.if_statement.then_branch = tb;
-      }
-
-      if (s->data.if_statement.else_branch != NULL) {
-        __NoxDynaArr__* eb = __NoxDynaArr_create(
-          sizeof(__NoxAST_NODE*),
-          __NoxParser_condition_copier,
-          __NoxParser_condition_destructor,
-          NULL
-        );
-        if (eb == NULL) {
-          if (d->data.if_statement.then_branch)
-            __NoxDynaArr_free(d->data.if_statement.then_branch);
-          __NoxParser_ast_free(d);
-          return __NoxBool_FALSE_VALUE;
-        }
-
-        for (size_t i = 0; i < s->data.if_statement.else_branch->count; i++) {
-          void* src_slot = (char*)s->data.if_statement.else_branch->data
-                           + i * s->data.if_statement.else_branch->element_size;
-          __NoxAST_NODE* child = *(__NoxAST_NODE**)src_slot;
-
-          if (!__NoxDynaArr_push(eb, &child, sizeof(__NoxAST_NODE*))) {
-            __NoxDynaArr_free(eb);
-            if (d->data.if_statement.then_branch)
-              __NoxDynaArr_free(d->data.if_statement.then_branch);
-            __NoxParser_ast_free(d);
-            return __NoxBool_FALSE_VALUE;
-          }
-        }
-
-        d->data.if_statement.else_branch = eb;
-      }
-      break;
-    }
-
-    default:
-      break;
-  }
-
-  *(__NoxAST_NODE**)dest = d;
-  return __NoxBool_TRUE_VALUE;
-}
-
-static inline __NoxAST_NODE*
-  __NoxParser_parse_condition(
-    parser_info* p
-  ) {
-  if (!__NoxParser_is_parserinfo_valid(p))
-    { return NULL; }
-
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
-    "PARSER",
-    "parse_condition",
-    "iniciado\n"
-  );
-
-  _NOX_DEBUG_LOG(
-    DEBUG_VERIFY,
-    "PARSER",
-    "parse_condition",
-    "token atual: %s\n",
-    __NoxDebug_show_token(__NoxParser_peek(p, 0))
-  );
-  if (!__NoxParser_match(p, IF, 0)) 
-    { return NULL; }
-
-  __NoxParser_advance(p, 0); // consome 'if'
-
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
-    "PARSER",
-    "parse_condition",
-    "obtendo condição\n"
-  );
-  __NoxAST_NODE* condition =
-    __NoxParser_parse_logical_or(p);
-  if (condition == NULL) {
-    _NOX_DEBUG_LOG(
-      DEBUG_VERIFY,
-      "PARSER",
-      "parse_condition",
-      "não foi possível obter condição\n"
-    );
-
-    const __NoxToken__* t =
-      __NoxParser_peek(p, -1);
-
-    if (t == NULL) 
-      { return NULL; }
-
-    if (!__NoxError_free(
-        __NoxParser_create_error(
-          p,
-          ERROR_SYNTAX,
-          t->line,
-          t->column,
-          t->column + t->length,
-          "expected expression"
-        )
-      )) {
-      _NOX_DEBUG_LOG(
-        DEBUG_ERROR,
-        "PARSER",
-        "parse_condition",
-        "Não foi possível liberar erro 'expected expression'\n"
-      );
-    }
-    return NULL;
-  }
-  else {
-    _NOX_DEBUG_LOG(
-      DEBUG_VERIFY,
-      "PARSER",
-      "parse_condition",
-      "condição obtida\n"
-    );
-  }
-
-  // Pula linhas
-  while (__NoxParser_match(p, NEW_LINE, 0))
-    { __NoxParser_advance(p, 0); }
-  // ---
-
-  if (!__NoxParser_expect(
-    p,
-    LBRACE,
-    "expected '{'"
-  )) {
-    __NoxParser_ast_free(condition);
-    return NULL;
-  }
-  __NoxParser_advance(p, 0); // Consome '{'
-
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
-    "PARSER",
-    "parse_condition",
-    "criando bloco 'then'\n"
-  );
-  __NoxDynaArr__* then_block = 
-    __NoxDynaArr_create(
-      sizeof(__NoxAST_NODE*),
-      __NoxParser_condition_copier,
-      __NoxParser_condition_destructor,
-      NULL
-    );
-
-  if (then_block == NULL) {
-    _NOX_DEBUG_LOG(
-      DEBUG_ERROR,
-      "PARSER",
-      "parse_condition",
-      "bloco 'then' = NULL\n"
-    );
-
-    const __NoxToken__* t =
-      __NoxParser_peek(p, 0);
-
-    if (t == NULL) {
-      __NoxParser_ast_free(condition);
-      return NULL;
-    }
-
-    __NoxError_free(
-      __NoxParser_create_error(
-        p,
-        ERROR_SYNTAX,
-        t->line,
-        t->column,
-        t->column + t->length,
-        "expected expression after condition branch"
-      )
-    );
-    __NoxParser_ast_free(condition);
-    return NULL;
-  }
-
-  // parse do bloco 'then' até '}'
-  while (!__NoxParser_match(p, RBRACE, 0))
-  {
-    if (__NoxParser_match(p, EOF_TOKEN, 0)) {
-      const __NoxToken__* t =
-        __NoxParser_peek(p, 0);
-      if (t == NULL) {
-        __NoxParser_ast_free(condition);
-        __NoxDynaArr_free(then_block);
-        return NULL;
-      }
-
-      if (!__NoxError_free(
-        __NoxParser_create_error(
-          p,
-          ERROR_SYNTAX,
-          t->line,
-          t->column,
-          t->column + t->length,
-          "'{' not closed"
-        )
-      )) {
-        __NoxParser_ast_free(condition);
-        __NoxDynaArr_free(then_block);
-      }
-
-      return NULL;
-    }
-
-    // Pula linhas
-    while (__NoxParser_match(p, NEW_LINE, 0))
-      { __NoxParser_advance(p, 0); }
-    // ---
-
-    if (__NoxParser_match(p, RBRACE, 0)) break;
-
-    __NoxAST_NODE* stmt = NULL;
-    if (
-      __NoxParser_match(p, IDENTIFIER, 0) &&
-      (
-        __NoxParser_match(p, ASSIGN, 1) ||
-        __NoxParser_match(p, PIPE, 1)
-      )
-    ) { 
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
-        "PARSER",
-        "parse_condition",
-        "iniciando 'parse_statement'\n"
-      );
-      stmt = __NoxParser_parse_statement(p); 
-    }
-
-    else if (__NoxParser_match(p, LITERAL, 0) &&
-             __NoxParser_peek(p, 0)->_literal_type == VALUE_INT_LITERAL)
-    { 
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
-        "PARSER",
-        "parse_condition",
-        "iniciando 'parse_expression'\n"
-      );
-      stmt = __NoxParser_parse_expression(p); 
-    }
-
-    else if (__NoxParser_match(p, IF, 0)) {
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
-        "PARSER",
-        "parse_condition",
-        "iniciando 'parse_condition'\n"
-      );
-
-      stmt = __NoxParser_parse_condition(p); 
-    }
-
-    else {
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
-        "PARSER",
-        "parse_condition",
-        "iniciando 'parse_primary'\n"
-      );
-      stmt = __NoxParser_parse_primary(p); 
-    }
-
-    if (stmt == NULL) {
-      __NoxParser_ast_free(condition);
-      __NoxDynaArr_free(then_block);
-      return NULL;
-    }
-
-    if (!__NoxDynaArr_push(then_block, &stmt, sizeof(__NoxAST_NODE*))) {
-      __NoxParser_ast_free(stmt);
-      __NoxParser_ast_free(condition);
-      __NoxDynaArr_free(then_block);
-      return NULL;
-    }
-
-    /* array copiou; libera o original */
-    __NoxParser_ast_free(stmt);
-  }
-
-  __NoxParser_advance(p, 0); // consome '}'
-
-  __NoxDynaArr__* else_block = NULL;
-
-  // Pula linhas
-  while (__NoxParser_match(p, NEW_LINE, 0))
-    { __NoxParser_advance(p, 0); }
-  // ---
-
-  if (__NoxParser_match(p, ELSE, 0)) {
-    __NoxParser_advance(p, 0); // consome 'else'
-
-    if (__NoxParser_match(p, IF, 0)) {
-      // Recursão: 'else if' — o if aninhado vira
-      // um único elemento de else_block
-      __NoxAST_NODE* nested_if = __NoxParser_parse_condition(p);
-      if (nested_if == NULL) {
-        _NOX_DEBUG_LOG(
-          DEBUG_ERROR,
-          "PARSER",
-          "parse_condition",
-          "nested_if = NULL\n"
-        );
-        __NoxParser_ast_free(condition);
-        __NoxDynaArr_free(then_block);
-        return NULL;
-      }
-
-      else_block = __NoxDynaArr_create(
-        sizeof(__NoxAST_NODE*),
-        __NoxParser_condition_copier,
-        __NoxParser_condition_destructor,
-        NULL
-      );
-      if (else_block == NULL) {
-        __NoxParser_ast_free(nested_if);
-        __NoxParser_ast_free(condition);
-        __NoxDynaArr_free(then_block);
-        return NULL;
-      }
-
-      if (!__NoxDynaArr_push(else_block, &nested_if, sizeof(__NoxAST_NODE*))) {
-        __NoxParser_ast_free(nested_if);
-        __NoxParser_ast_free(condition);
-        __NoxDynaArr_free(then_block);
-        __NoxDynaArr_free(else_block);
-        return NULL;
-      }
-      __NoxParser_ast_free(nested_if);
-    }
-    else {
-      // Pula linhas
-      while (__NoxParser_match(p, NEW_LINE, 0))
-        { __NoxParser_advance(p, 0); }
-      // ---
-
-      if (!__NoxParser_expect(
-        p,
-        LBRACE,
-        "expected '{'")) {
-        __NoxParser_ast_free(condition);
-        __NoxDynaArr_free(then_block);
-        return NULL;
-      }
-      __NoxParser_advance(p, 0); // consome '{'
-
-      else_block = __NoxDynaArr_create(
-        sizeof(__NoxAST_NODE*),
-        __NoxParser_condition_copier,
-        __NoxParser_condition_destructor,
-        NULL
-      );
-      if (else_block == NULL) {
-        _NOX_DEBUG_LOG(
-          DEBUG_ERROR,
-          "PARSER",
-          "parse_condition",
-          "erro ao criar 'else_block'"
-        );
-
-        __NoxParser_ast_free(condition);
-        __NoxDynaArr_free(then_block);
-        return NULL;
-      }
-
-      while (!__NoxParser_match(p, RBRACE, 0)) {
-        if (__NoxParser_match(p, EOF_TOKEN, 0)) {
-          const __NoxToken__* t =
-            __NoxParser_peek(p, 0);
-          if (t == NULL) {
-            __NoxParser_ast_free(condition);
-            __NoxDynaArr_free(then_block);
-            __NoxDynaArr_free(else_block);
-            return NULL;
-          }
-
-          if (!__NoxError_free(
-            __NoxParser_create_error(
-              p,
-              ERROR_SYNTAX,
-              t->line,
-              t->column,
-              t->column + t->length,
-              "'{' not closed"
-            )
-          )) {
-            __NoxParser_ast_free(condition);
-            __NoxDynaArr_free(then_block);
-            __NoxDynaArr_free(else_block);
-          }
-
-          return NULL;
-        }
-
-        // Pula linhas
-        while (__NoxParser_match(p, NEW_LINE, 0))
-          { __NoxParser_advance(p, 0); }
-        // ---
-
-        if (__NoxParser_match(p, RBRACE, 0)) { break; }
-
-        __NoxAST_NODE* stmt = NULL;
-        if (
-          __NoxParser_match(p, IDENTIFIER, 0) &&
-          (
-            __NoxParser_match(p, ASSIGN, 1) ||
-            __NoxParser_match(p, PIPE, 1)
-          )
-        ) { 
-          _NOX_DEBUG_LOG(
-            DEBUG_INFO,
-            "PARSER",
-            "parse_condition",
-            "iniciando 'parse_statement'\n"
-          );
-          stmt = __NoxParser_parse_statement(p); 
-        }
-
-        else if (__NoxParser_match(p, LITERAL, 0) &&
-                 __NoxParser_peek(p, 0)->_literal_type == VALUE_INT_LITERAL)
-        { 
-          _NOX_DEBUG_LOG(
-            DEBUG_INFO,
-            "PARSER",
-            "parse_condition",
-            "iniciando 'parse_expression'\n"
-          );
-          stmt = __NoxParser_parse_expression(p); 
-        }
-
-        else if (__NoxParser_match(p, IF, 0)) {
-          _NOX_DEBUG_LOG(
-            DEBUG_INFO,
-            "PARSER",
-            "parse_condition",
-            "iniciando 'parse_condition'\n"
-          );
-
-          stmt = __NoxParser_parse_condition(p); 
-        }
-
-        else {
-          _NOX_DEBUG_LOG(
-            DEBUG_INFO,
-            "PARSER",
-            "parse_condition",
-            "iniciando 'parse_primary'\n"
-          );
-          stmt = __NoxParser_parse_primary(p); 
-        }
-
-        if (stmt == NULL) {
-          __NoxParser_ast_free(condition);
-          __NoxDynaArr_free(then_block);
-          __NoxDynaArr_free(else_block);
-          return NULL;
-        }
-
-        if (!__NoxDynaArr_push(else_block, &stmt, sizeof(__NoxAST_NODE*))) {
-          __NoxParser_ast_free(stmt);
-          __NoxParser_ast_free(condition);
-          __NoxDynaArr_free(then_block);
-          __NoxDynaArr_free(else_block);
-          return NULL;
-        }
-
-        /* array copiou; libera o original */
-        __NoxParser_ast_free(stmt);
-      }
-
-      __NoxParser_advance(p, 0); // consome '}'
-    }
-  }
-
-  // Monta nó AST_IF
-  __NoxAST_NODE* node = (__NoxAST_NODE*)
-    _NOX_ALLOC(sizeof(__NoxAST_NODE));
-  if (node == NULL) {
-    __NoxParser_ast_free(condition);
-    __NoxDynaArr_free(then_block);
-    if (else_block) __NoxDynaArr_free(else_block);
-    return NULL;
-  }
-
-  node->_type = AST_IF;
-  node->data.if_statement.condition   = condition;
-  node->data.if_statement.then_branch = then_block;
-  node->data.if_statement.else_branch = else_block; // pode ser NULL
-
-  return node;
-}
-
-// =========================
-
-
-/*
-- Função: __NoxParser_parse_program
+- Função: NoxParser_parse_program
 
 - Parâmetros:
   @p        - Informações do parser
@@ -2121,7 +1913,7 @@ $main_node
 parada quando o token atual não existe ou
 seu tipo é EOF_TOKEN
 
-5. Pula tokens de tipo NEW_LINE
+5. Pula tokens de tipo Nox_NEW_LINE
 
 6. Cria um nó AST e identifica seu tipo
 correspondente ao tipo do token atual,
@@ -2138,182 +1930,293 @@ chamando a função correta para cada caso.
   - Tokens de todas as outras funções de parsing
 
 - Retorno:
-  * Ponteiro para o nó AST de programa (array de nós AST, __NoxAST_PROGRAM*)
+  * Ponteiro para o nó AST de programa (array de nós AST, NoxObject_AST_program*)
   ! NULL
 */
+/*
+- Função: NoxParser_program_destructor
+
+- Parâmetros:
+  @element - Endereço de um slot do array de
+             statements (contendo NoxObject_AST_node*).
+
+- Objetivo:
+Destrutor usado por NoxObject_dynamic_array para liberar cada
+nó AST guardado no programa.
+
+- Funcionamento:
+1. Se @element for NULL: não faz nada.
+
+2. Lê o ponteiro do slot e chama
+   NoxParser_ast_free para liberar a árvore.
+
+- Retorno:
+  void
+
+- Notas:
+  * O array já foi criado com este destrutor em
+    NoxParser_parse_program, então uma falha
+    posterior basta chamar NoxDynaArr_free.
+*/
 static inline void
-  __NoxParser_program_destructor(void* element) {
+  NoxParser_program_destructor(void* element) {
   if (element == NULL) return;
 
-  __NoxAST_NODE* node = *(__NoxAST_NODE**)element;
-  __NoxParser_ast_free(node);
+  NoxObject_AST_node* node = *(NoxObject_AST_node**)element;
+  NoxParser_ast_free(node);
 }
 
-static inline __NoxAST_PROGRAM*
-  __NoxParser_parse_program(parser_info* p) {
-  if (!__NoxParser_is_parserinfo_valid(p))
-    { _NOX_DEBUG_LOG(
-        DEBUG_ERROR,
+static inline NoxObject_AST_program*
+  NoxParser_parse_program(NoxObject_parser_info* p) {
+  if (!NoxParser_is_info_valid(p))
+    { NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR,
         "PARSER",
         "parse_program",
-        "parser_info (p) is null\n"
+        "NoxObject_parser_info (p) is null\n"
       );
       return NULL; }
 
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
+  const NoxObject_token* debug_token =
+      NoxParser_peek(p, 0);
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
     "PARSER",
     "parse_program",
-    "alocando 'main_node'"
+    "tokens=%zu | primeiro=%s (%s)\n",
+    p->count,
+    NoxDebug_show_token(debug_token),
+    NoxDebug_token_type_name(
+      debug_token != NULL 
+      ? debug_token->type : NOX_EOF_TOKEN
+    )
   );
-  __NoxAST_PROGRAM* main_node = (__NoxAST_PROGRAM*)\
-      _NOX_ALLOC(sizeof(__NoxAST_PROGRAM));
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "parse_program",
+    "alocando 'main_node'\n"
+  );
+  NoxObject_AST_program* main_node = (NoxObject_AST_program*)\
+      NOX_MEM_ALLOC(sizeof(NoxObject_AST_program));
   if (main_node == NULL)
-    { _NOX_DEBUG_LOG(
-        DEBUG_ERROR,
+    { NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR,
         "PARSER",
         "parse_program",
         "\nerro ao alocar 'main_node'\n"
       );
       return NULL; }
 
-  _NOX_DEBUG_LOG(
-    DEBUG_VERIFY,
-    "","",
-    " [DONE]\n"
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "parse_program",
+    "'main_node' alocado\n"
   );
+
   main_node->statements = 
-    __NoxDynaArr_create(sizeof(__NoxAST_NODE*),
+    NoxDynaArr_create(sizeof(NoxObject_AST_node*),
     NULL,
-    __NoxParser_program_destructor,
+    NoxParser_program_destructor,
     NULL
   );
 
   if (main_node->statements == NULL)
-    { _NOX_DEBUG_LOG(
-        DEBUG_ERROR,
+    { NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR,
         "PARSER",
         "parse_program",
         "\nerro ao criar 'main_node->statements'\n"
       );
-      _NOX_FREE(main_node);
+      NOX_MEM_FREE(main_node);
       return NULL; }
 
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
     "PARSER",
     "parse_program",
     "iniciando loop principal\n"
   );
   while (
-    __NoxParser_peek(p, 0) != NULL &&
-    __NoxParser_peek(p, 0)->_type != EOF_TOKEN
+    NoxParser_peek(p, 0) != NULL &&
+    NoxParser_peek(p, 0)->type != NOX_EOF_TOKEN
   ) {
     char token[128];
     snprintf(
       token, sizeof(token),
       "%.*s",
-      (int)__NoxParser_peek(p, 0)->length, 
-      __NoxParser_peek(p, 0)->start
+      (int)NoxParser_peek(p, 0)->length, 
+      NoxParser_peek(p, 0)->start
     );
-    _NOX_DEBUG_LOG(
-      DEBUG_VERIFY,
+    NOX_DEBUG_LOG(NOX_DEBUG_VERIFY | NOX_DEBUG_INFO,
       "PARSER",
       "parse_program",
       "Index: %zu | Token: %s | Texto: '%s'\n",
       p->pos,
-      __NoxDebug_show_token(__NoxParser_peek(p, 0)),
+      NoxDebug_show_token(NoxParser_peek(p, 0)),
       (token[0] == '\n' ? "\\n" : token)
     );
-    if (__NoxParser_match(p, NEW_LINE, 0)) {
-      __NoxParser_advance(p, 0);
+    if (NoxParser_match(p, NOX_NEW_LINE, 0) ||
+        NoxParser_match(p, NOX_SEMICOLON, 0)) {
+      NoxParser_advance(p, 0);
       continue;
     }
 
-    __NoxAST_NODE* node = NULL;
+    NoxObject_AST_node* node = NULL;
     if (
-      __NoxParser_match(p, IDENTIFIER, 0) &&
       (
-        __NoxParser_match(p, ASSIGN, 1) ||
-        __NoxParser_match(p, PIPE, 1)
+        NoxParser_match(p, NOX_IDENTIFIER, 0) &&
+        (NoxParser_match(p, NOX_INCREMENT, 1) ||
+         NoxParser_match(p, NOX_DECREMENT, 1))
+      )
+      ||
+      (
+        (NoxParser_match(p, NOX_INCREMENT, 0) ||
+         NoxParser_match(p, NOX_DECREMENT, 0)) &&
+        NoxParser_match(p, NOX_IDENTIFIER, 1)
+      )
+    ) {
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "PARSER",
+        "parse_program",
+        "iniciando 'parse_incdec'\n"
+      );
+      node = NoxParser_parse_incdec(p);
+    }
+
+    else if (
+      NoxParser_match(p, NOX_IDENTIFIER, 0) &&
+      (
+        NoxParser_is_assign_operator(
+          NoxParser_peek(p, 1),
+          1, 1, 1, 1, 1, 1
+        ) ||
+        NoxParser_match(p, NOX_PIPE, 1)
       )
     ) { 
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
         "PARSER",
         "parse_program",
         "iniciando 'parse_statement'\n"
       );
-      node = __NoxParser_parse_statement(p); 
+      node = NoxParser_parse_statement(p); 
     }
 
-    else if (p->tokens[p->pos]._type == LITERAL &&
-    p->tokens[p->pos]._literal_type == VALUE_INT_LITERAL)
+    // Numeric literals share the expression path with parse_block.
+    else if (p->tokens[p->pos].type == NOX_LITERAL &&
+    (
+      p->tokens[p->pos].literal_type == NOX_VALUE_INT_LITERAL ||
+      p->tokens[p->pos].literal_type == NOX_VALUE_FLOAT_LITERAL
+    ))
     { 
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
         "PARSER",
         "parse_program",
         "iniciando 'parse_expression'\n"
       );
-      node = __NoxParser_parse_expression(p); 
+      node = NoxParser_parse_expression(p); 
     }
 
-    else if (p->tokens[p->pos]._type == IF) {
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
+    else if (p->tokens[p->pos].type == NOX_IF) {
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
         "PARSER",
         "parse_program",
         "iniciando 'parse_condition'\n"
       );
 
-      node = __NoxParser_parse_condition(p); 
+      node = NoxParser_parse_condition(p); 
+    }
+
+    else if (p->tokens[p->pos].type == NOX_LBRACE) {
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "PARSER",
+        "parse_program",
+        "iniciando 'parse_block_node'\n"
+      );
+
+      node = NoxParser_parse_block_node(p);
+    }
+
+    else if (p->tokens[p->pos].type == NOX_WHILE) {
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "PARSER",
+        "parse_program",
+        "iniciando 'parse_while'\n"
+      );
+
+      node = NoxParser_parse_while(p);
     }
 
     else {
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
         "PARSER",
         "parse_program",
         "iniciando 'parse_primary'\n"
       );
-      node = __NoxParser_parse_primary(p); 
+      node = NoxParser_parse_primary(p); 
     }
     
-    _NOX_DEBUG_LOG(
-      DEBUG_INFO,
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO,
       "PARSER",
       "parse_program",
-      "expression: %s | pos=%zu\n",
+      "expression: %s (%s) | pos=%zu\n",
       node ? "OK" : "NULL",
+      NoxDebug_show_ast_type(node),
       p->pos
     );
     if (node == NULL)
-      { _NOX_DEBUG_LOG(
-          DEBUG_ERROR,
+      { NOX_DEBUG_LOG(
+          NOX_DEBUG_ERROR,
           "PARSER",
           "parse_program",
           "node = null\n"
         );
-        __NoxDynaArr_free(main_node->statements);
-        _NOX_FREE(main_node);
+
+        if (p->diagnostic) {
+          while (
+            !NoxParser_match(p, NOX_NEW_LINE, 0) &&
+            !NoxParser_match(p, NOX_RBRACE, 0) &&
+            !NoxParser_match(p, NOX_EOF_TOKEN, 0) &&
+            !NoxParser_match(p, NOX_SEMICOLON, 0)
+          ) { NoxParser_advance(p, 0); }
+          
+          if (!NoxParser_match(p, NOX_EOF_TOKEN, 0))
+            { NoxParser_advance(p, 0); }
+          continue;
+        }
+        NoxDynaArr_free(main_node->statements);
+        NOX_MEM_FREE(main_node);
         return NULL; }
 
-    if (!__NoxDynaArr_push(main_node->statements, &node, sizeof(__NoxAST_NODE*)))
-      { _NOX_DEBUG_LOG(
-          DEBUG_ERROR,
+    if (!NoxDynaArr_push(main_node->statements, &node, sizeof(NoxObject_AST_node*)))
+      { NOX_DEBUG_LOG(
+          NOX_DEBUG_ERROR,
           "PARSER",
           "parse_program",
           "erro ao adicionar 'node' em 'main_node->statements'\n"
         );
-        __NoxDynaArr_free(main_node->statements);
-        __NoxParser_ast_free(node);
-        _NOX_FREE(main_node);
+        NoxDynaArr_free(main_node->statements);
+        NoxParser_ast_free(node);
+        NOX_MEM_FREE(main_node);
         return NULL; }
   }
 
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY | NOX_DEBUG_INFO,
+    "PARSER",
+    "parse_program",
+    "final: %zu statements na AST\n",
+    main_node->statements->count
+  );
   // DEBUG FINAL
-  __NoxDebug_show_program(main_node);
+  NoxDebug_show_program(main_node);
   return main_node;
 }
 // =======================

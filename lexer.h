@@ -10,7 +10,8 @@
 
 // lexer.h
 
-typedef struct {
+typedef struct NoxObject_lexer_position {
+  const char* filename;
   const char* source;
 
   size_t line;
@@ -18,42 +19,105 @@ typedef struct {
 
   size_t pos;
 
-  __NoxError_context* errors;
-} __NoxLexer_pos;
+  NoxObject_error_context* errors;
+  Nox_BooleanType diagnostic;
+} NoxObject_lexer_position;
 
-static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
+static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
   if (p == NULL || p->source == NULL || p->errors == NULL)
-  { return (__NoxToken__){._type = INVALID_TOKEN}; }
+  { return (NoxObject_token){.type = NOX_INVALID_TOKEN}; }
 
-  while (
-  p->source[p->pos] == ' ' ||
-  p->source[p->pos] == '\t'
-  ) { p->column++; p->pos++; }
+  /* Skip whitespace and // line comments before producing the next token. */
+  for (;;) {
+    while (
+      p->source[p->pos] == ' ' ||
+      p->source[p->pos] == '\t'
+    ) { p->column++; p->pos++; }
+
+    /* Comentário de linha: antes era lido como SLASH e quebrava o parse;
+       agora consumimos até Nox_NEW_LINE/EOF, mantendo a quebra para o lexer. */
+    if (p->source[p->pos] == '/' &&
+        p->source[p->pos + 1] == '/') {
+      while (p->source[p->pos] != '\0' &&
+             p->source[p->pos] != '\n' &&
+             !(p->source[p->pos] == '\r' &&
+               p->source[p->pos + 1] == '\n') &&
+             p->source[p->pos] != '\r') {
+        p->pos++;
+        p->column++;
+      }
+      continue;
+    }
+
+    // Block comments are skipped like whitespace; line counters stay in sync.
+    if (p->source[p->pos] == '/' &&
+        p->source[p->pos + 1] == '*') {
+      p->pos += 2;
+      p->column += 2;
+      while (p->source[p->pos] != '\0' &&
+             !(p->source[p->pos] == '*' &&
+               p->source[p->pos + 1] == '/')) {
+        if (p->source[p->pos] == '\n') {
+          p->line++;
+          p->column = 1;
+        }
+        else {
+          p->column++;
+        }
+        p->pos++;
+      }
+      if (p->source[p->pos] != '\0') {
+        p->pos += 2;
+        p->column += 2;
+      }
+      continue;
+    }
+
+    break;
+  }
 
   char c = p->source[p->pos];
 
-  __NoxToken__ t;
+  NoxObject_token t;
   t.start = &p->source[p->pos];
   t.length = 1;
 
   t.line = p->line;
   t.column = p->column;
 
-  t._type = INVALID_TOKEN;
-  t._literal_type = VALUE_NONE;
+  t.type = NOX_INVALID_TOKEN;
+  t.literal_type = NOX_VALUE_NONE;
 
   if (c == '\n') {
-    t._type = NEW_LINE;
+    t.type = NOX_NEW_LINE;
     p->line++;
     p->column = 1;
     p->pos++;
     return t;
   }
   else if (c == '\r' && p->source[p->pos + 1] == '\n') {
-    t._type = NEW_LINE;
+    /* CRLF consumes two source bytes but represents one newline token. */
+    t.type = NOX_NEW_LINE;
+    t.length = 2;
     p->line++;
     p->column = 1;
     p->pos += 2;
+    return t;
+  }
+  else if (c == '\r') {
+    /* Treat a lone carriage return as a newline instead of an invalid token. */
+    t.type = NOX_NEW_LINE;
+    p->line++;
+    p->column = 1;
+    p->pos++;
+    return t;
+  }
+
+  else if (c == ';') {
+    t.type = NOX_SEMICOLON;
+    // Doesn't jump line; it's a separator
+    p->column++;
+    p->pos++;
     return t;
   }
 
@@ -61,26 +125,36 @@ static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
     p->pos++;
     p->column++;
 
-    if (p->source[p->pos] == '=') {
-      t._type = PLUS_ASSIGN;
+    if (p->source[p->pos] == '+') {
+      t.type = NOX_INCREMENT;
+      p->pos++;
+      p->column++;
+    }
+    else if (p->source[p->pos] == '=') {
+      t.type = NOX_PLUS_ASSIGN;
       p->pos++;
       p->column++;
     }
     else {
-      t._type = PLUS;
+      t.type = NOX_PLUS;
     }
   }
   else if (c == '-') {
     p->pos++;
     p->column++;
 
-    if (p->source[p->pos] == '=') {
-      t._type = MINUS_ASSIGN;
+    if (p->source[p->pos] == '-') {
+      t.type = NOX_DECREMENT;
+      p->pos++;
+      p->column++;
+    }
+    else if (p->source[p->pos] == '=') {
+      t.type = NOX_MINUS_ASSIGN;
       p->pos++;
       p->column++;
     }
     else {
-      t._type = MINUS;
+      t.type = NOX_MINUS;
     }
   }
   else if (c == '*') {
@@ -88,12 +162,12 @@ static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t._type = STAR_ASSIGN;
+      t.type = NOX_STAR_ASSIGN;
       p->pos++;
       p->column++;
     }
     else {
-      t._type = STAR;
+      t.type = NOX_STAR;
     }
   }
   else if (c == '/') {
@@ -101,12 +175,12 @@ static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t._type = SLASH_ASSIGN;
+      t.type = NOX_SLASH_ASSIGN;
       p->pos++;
       p->column++;
     }
     else {
-      t._type = SLASH;
+      t.type = NOX_SLASH;
     }
   }
   else if (c == '%') {
@@ -114,12 +188,12 @@ static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t._type = PERCENT_ASSIGN;
+      t.type = NOX_PERCENT_ASSIGN;
       p->pos++;
       p->column++;
     }
     else {
-      t._type = PERCENT;
+      t.type = NOX_PERCENT;
     }
   }
 
@@ -129,11 +203,11 @@ static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t._type = EQUAL;
+      t.type = NOX_EQUAL;
       p->pos++;
       p->column++;
     } else {
-      t._type = ASSIGN;
+      t.type = NOX_ASSIGN;
     }
   }
   else if (c == '!') {
@@ -141,11 +215,53 @@ static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t._type = NOT_EQUAL;
+      t.type = NOX_NOT_EQUAL;
       p->pos++;
       p->column++;
     } else {
-      t._type = NOT;
+      // ! -> suggests 'not'
+      t.type = NOX_INVALID_TOKEN;
+      t.literal_type = NOX_VALUE_NONE;
+
+      t.length = 1;
+      char msg[256];
+      snprintf(msg, sizeof(msg),
+        "invalid token '%.*s'; did you mean 'not'?",
+        (int)t.length, t.start
+      );
+
+      NoxObject_error* e =
+        NoxError_create(
+          p->filename,
+          NOX_ERROR_LEXER,
+          NOX_ERROR,
+          msg,
+          t.line,
+          t.column,
+          t.column + t.length,
+          NULL
+      );
+
+      if (e == NULL) {
+        NOX_DEBUG_LOG(
+          NOX_DEBUG_ERROR, "LEXER",
+          "next", "criação do erro falhou\n"
+        );
+        return t;
+      }
+
+      else if (!NoxError_register(
+          p->errors->registry,
+          e
+        )) {
+        NOX_DEBUG_LOG(
+          NOX_DEBUG_ERROR, "LEXER",
+          "next", "criação do registro falhou\n"
+        );
+      }
+
+      NoxError_free(e);
+      return t;
     }
   }
   else if (c == '<') {
@@ -153,11 +269,11 @@ static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t._type = LESS_EQUAL;
+      t.type = NOX_LESS_EQUAL;
       p->pos++;
       p->column++;
     } else {
-      t._type = LESS;
+      t.type = NOX_LESS;
     }
   }
   else if (c == '>') {
@@ -165,106 +281,236 @@ static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t._type = GREATER_EQUAL;
+      t.type = NOX_GREATER_EQUAL;
       p->pos++;
       p->column++;
     } else {
-      t._type = GREATER;
+      t.type = NOX_GREATER;
     }
   }
 
 
   else if (c == '(') {
-    t._type = LPAREN;
+    t.type = NOX_LPAREN;
     p->pos++;
     p->column++;
   }
   else if (c == ')') {
-    t._type = RPAREN;
+    t.type = NOX_RPAREN;
     p->pos++;
     p->column++;
   }
   else if (c == '{') {
-    t._type = LBRACE;
+    t.type = NOX_LBRACE;
     p->pos++;
     p->column++;
   }
   else if (c == '}') {
-    t._type = RBRACE;
+    t.type = NOX_RBRACE;
     p->pos++;
     p->column++;
   }
   else if (c == '|') {
-    t._type = PIPE;
     p->pos++;
     p->column++;
+
+    if (p->source[p->pos] == '|') {
+      p->pos++;
+      p->column++;
+
+      // || -> suggests 'or'
+      t.type = NOX_INVALID_TOKEN;
+      t.literal_type = NOX_VALUE_NONE;
+
+      t.length = 2;
+      char msg[256];
+      snprintf(msg, sizeof(msg),
+        "invalid token '%.*s'; did you mean 'or'?",
+        (int)t.length, t.start
+      );
+
+      NoxObject_error* e =
+        NoxError_create(
+          p->filename,
+          NOX_ERROR_LEXER,
+          NOX_ERROR,
+          msg,  
+          t.line,
+          t.column,
+          t.column + t.length,
+          NULL
+      );
+
+      if (e == NULL) {
+        NOX_DEBUG_LOG(
+          NOX_DEBUG_ERROR, "LEXER",
+          "next", "criação do erro falhou\n"
+        );
+
+        return t;
+      }
+
+      else if (!NoxError_register(
+          p->errors->registry,
+          e
+        )) {
+        NOX_DEBUG_LOG(
+          NOX_DEBUG_ERROR, "LEXER",
+          "next", "criação do registro falhou\n"
+        );
+      }
+
+      NoxError_free(e);
+      return t;
+    }
+    else {
+      t.type = NOX_PIPE;
+    }
+  }
+
+  else if (c == '&' && p->source[p->pos + 1] == '&')
+  { // && -> suggest 'and'
+    t.type = NOX_INVALID_TOKEN;
+    t.literal_type = NOX_VALUE_NONE;
+
+    p->pos += 2;
+    p->column += 2;
+
+    t.length = 2;
+    char msg[256];
+    snprintf(msg, sizeof(msg),
+      "invalid token '%.*s'; did you mean 'and'?",
+      (int)t.length, t.start
+    );
+
+    NoxObject_error* e =
+      NoxError_create(
+        p->filename,
+        NOX_ERROR_LEXER,
+        NOX_ERROR,
+        msg,
+        t.line,
+        t.column,
+        t.column + t.length,
+        NULL
+    );
+
+    if (e == NULL) {
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR, "LEXER",
+        "next", "criação do erro falhou\n"
+      );
+
+      return t;
+    }
+
+    else if (!NoxError_register(
+        p->errors->registry,
+        e
+      )) {
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR, "LEXER",
+        "next", "criação do registro falhou\n"
+      );
+    }
+
+    NoxError_free(e);
+    return t;
   }
 
 
   else if (isdigit((unsigned char)c)) {
-    t._type = LITERAL;
-    t._literal_type = VALUE_INT_LITERAL;
+    t.type = NOX_LITERAL;
+    t.literal_type = NOX_VALUE_INT_LITERAL;
     int has_dot = 0;
+    int has_exp = 0;
 
     while (p->source[p->pos] != '\0') {
-      unsigned char c = (unsigned char)p->source[p->pos];
+      unsigned char nc = (unsigned char)p->source[p->pos];
 
-      if (isdigit(c)) {
+      if (isdigit(nc)) {
         p->pos++;
         p->column++;
         continue;
       }
 
-      else if (p->source[p->pos] == '.') {
-        if (!has_dot) {
-          has_dot = 1;
-          t._literal_type = VALUE_FLOAT_LITERAL;
-          p->pos++;
-          p->column++;
-          continue;
-        } else {
-          t.length = &p->source[p->pos] - t.start;
-          char msg[256];
-          snprintf(msg, sizeof(msg),
-            "multiple decimal points in numeric literal '%.*s'",
-            (int)t.length, t.start
-          );
+      else if (p->source[p->pos] == '.' &&
+                !has_dot && !has_exp &&
+                isdigit((unsigned char)p->source[p->pos + 1])) {
+        /* Only consume '.' as decimal point when followed by a digit. */
+        has_dot = 1;
+        t.literal_type = NOX_VALUE_FLOAT_LITERAL;
+        p->pos++;
+        p->column++;
+        continue;
+      } else if (p->source[p->pos] == '.') {
+        t.length = &p->source[p->pos] - t.start;
+        char msg[256];
+        snprintf(msg, sizeof(msg),
+          "multiple decimal points in numeric literal '%.*s'",
+          (int)t.length, t.start
+        );
 
-          __NoxError__* e =
-            __NoxError_create(
-            ERROR_LEXER,
+        NoxObject_error* e =
+          NoxError_create(
+            p->filename,
+            NOX_ERROR_LEXER,
+            NOX_ERROR,
             msg,
             t.line,
             t.column,
             t.column + t.length,
             NULL
-          );
+        );
 
-          if (e == NULL)
-            {
-              _NOX_DEBUG_LOG(
-                DEBUG_ERROR, "LEXER",
-                "next", "criação do erro falhou\n"
-              );
-            }
+        if (e == NULL)
+          {
+            NOX_DEBUG_LOG(
+              NOX_DEBUG_ERROR, "LEXER",
+              "next", "criação do erro falhou\n"
+            );
+          }
 
-          else if (!__NoxError_register(
-              p->errors->registry,
-              e,
-              __NoxBool_TRUE_VALUE
-            ))
-            {
-              _NOX_DEBUG_LOG(
-                DEBUG_ERROR, "LEXER",
-                "next", "criação do registro falhou\n"
-              );
-            }
+        else if (!NoxError_register(
+            p->errors->registry,
+            e
+          ))
+          {
+            NOX_DEBUG_LOG(
+              NOX_DEBUG_ERROR, "LEXER",
+              "next", "criação do registro falhou\n"
+            );
+          }
 
-          __NoxError_free(e);
-          t._type = INVALID_TOKEN;
-          t._literal_type = VALUE_NONE;
-          return t;
+        NoxError_free(e);
+        /* Advance past the invalid '.' so the lexer does not get stuck. */
+        p->pos++;
+        p->column++;
+        t.type = NOX_INVALID_TOKEN;
+        t.literal_type = NOX_VALUE_NONE;
+        return t;
+      }
+      else if ((p->source[p->pos] == 'e' ||
+                p->source[p->pos] == 'E') && !has_exp) {
+        /* Decimal exponent: e/E with optional sign and at least one digit. */
+        size_t exp_pos = p->pos + 1;
+        size_t exp_col = p->column + 1;
+        if (p->source[exp_pos] == '+' || p->source[exp_pos] == '-') {
+          exp_pos++;
+          exp_col++;
         }
+        if (isdigit((unsigned char)p->source[exp_pos])) {
+          has_exp = 1;
+          t.literal_type = NOX_VALUE_FLOAT_LITERAL;
+          p->pos = exp_pos;
+          p->column = exp_col;
+          while (isdigit((unsigned char)p->source[p->pos])) {
+            p->pos++;
+            p->column++;
+          }
+          continue;
+        }
+        break;
       }
       else {
         break;
@@ -273,182 +519,193 @@ static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
   }
   // STRING
   else if (c == '"') {
-      t._type = LITERAL;
-      t._literal_type = VALUE_STRING_LITERAL;
+      t.type = NOX_LITERAL;
+      t.literal_type = NOX_VALUE_STRING_LITERAL;
       p->pos++; // consume "
+      p->column++;
+      // Token text is the string content: quotes are not part of the lexeme.
+      t.start = &p->source[p->pos];
+      t.column++;
       while (
         p->source[p->pos] != '"' &&
         p->source[p->pos] != '\0'
-      )
-      { if (p->source[p->pos] == '\n')
+      ) {
+
+        /* Line continuation: backslash + newline keeps scanning on next line. */
+        if (p->source[p->pos] == '\\' &&
+            p->source[p->pos + 1] == '\n') 
+          { p->pos += 2; p->column = 1; p->line++;
+            while (p->source[p->pos] == ' ' ||
+                   p->source[p->pos] == '\t')
+              { p->pos++; p->column++; }
+            continue; }
+
+        if (p->source[p->pos] == '\\' &&
+            p->source[p->pos + 1] == '\r' &&
+            p->source[p->pos + 2] == '\n')
+          { p->pos += 3; p->column = 1; p->line++;
+            while (p->source[p->pos] == ' ' ||
+                   p->source[p->pos] == '\t')
+              { p->pos++; p->column++; }
+            continue; }
+
+        if (p->source[p->pos] == '\n')
           { break; }
-        p->pos++; p->column++; }
 
-      if (p->source[p->pos] == '\0') {
+        if (p->source[p->pos] == '\\' &&
+            p->source[p->pos + 1] != '\0') {
+          /* Consume escape sequence so \" does not terminate the string. */
+          p->pos++;
+          p->column++;
+          if (p->source[p->pos] != '\0') {
+            p->pos++;
+            p->column++;
+          }
+          continue;
+        }
+
+        p->pos++; p->column++; 
+      }
+
+      if (p->source[p->pos] == '\0' ||
+          p->source[p->pos] == '\n') {
         t.length = &p->source[p->pos] - t.start;
         char msg[64];
         snprintf(msg, sizeof(msg),
-          "unterminated string at line %zu",
-          t.line
+          "unterminated string"
         );
 
-        __NoxError__* e =
-          __NoxError_create(
-          ERROR_LEXER,
-          msg,
-          t.line,
-          t.column,
-          t.column + t.length,
-          NULL
+        NoxObject_error* e =
+          NoxError_create(
+            p->filename,
+            NOX_ERROR_LEXER,
+            NOX_ERROR,
+            msg,
+            t.line,
+            /* Use current lexer position; column advanced across line continuations. */
+            p->column,
+            p->column + 1,
+            NULL
         );
 
         if (e == NULL)
           {
-            _NOX_DEBUG_LOG(
-              DEBUG_ERROR, "LEXER",
+            NOX_DEBUG_LOG(
+              NOX_DEBUG_ERROR, "LEXER",
               "next", "criação do erro falhou\n"
             );
           }
 
-        else if (!__NoxError_register(
+        else if (!NoxError_register(
             p->errors->registry,
-            e,
-            __NoxBool_TRUE_VALUE
+            e
           ))
           {
-            _NOX_DEBUG_LOG(
-              DEBUG_ERROR, "LEXER",
+            NOX_DEBUG_LOG(
+              NOX_DEBUG_ERROR, "LEXER",
               "next", "criação do registro falhou\n"
             );
           }
 
-        __NoxError_free(e);
-        t._type = INVALID_TOKEN;
-        t._literal_type = VALUE_NONE;
+        NoxError_free(e);
+        t.type = NOX_INVALID_TOKEN;
+        t.literal_type = NOX_VALUE_NONE;
+        return t;
       }
-      else if (p->source[p->pos] != '"') {
-        t.length = &p->source[p->pos] - t.start;
-        char msg[64];
-        char str[2] = {c , '\0'};
-        snprintf(msg, sizeof(msg),
-          "unexpected character '%s' in string at %zu",
-          (p->source[p->pos] == '\n' ? "\\n" : str),
-          t.line
-        );
-
-        __NoxError__* e =
-          __NoxError_create(
-          ERROR_LEXER,
-          msg,
-          t.line,
-          t.column,
-          t.column + t.length,
-          NULL
-        );
-
-        if (e == NULL)
-          {
-            _NOX_DEBUG_LOG(
-              DEBUG_ERROR, "LEXER",
-              "next", "criação do erro falhou\n"
-            );
-          }
-
-        else if (!__NoxError_register(
-            p->errors->registry,
-            e,
-            __NoxBool_TRUE_VALUE
-          ))
-          {
-            _NOX_DEBUG_LOG(
-              DEBUG_ERROR, "LEXER",
-              "next", "criação do registro falhou\n"
-            );
-          }
-        __NoxError_free(e);
-
-        t._type = INVALID_TOKEN;
-        t._literal_type = VALUE_NONE;
-      }
-      else p->pos++; // consume last "
-      t.length = &p->source[p->pos] - t.start;
+      else {p->pos++; p->column++;} // consume last "
+      t.length = &p->source[p->pos - 1] - t.start;
       return t;
   }
   else if (isalpha((unsigned char)c) || c == '_') {
-    while (isalnum(p->source[p->pos]) || c == '_')
-      { p->pos++; p->column++; }
+    /* Cast to unsigned char to avoid UB for negative char values. */
+    while (isalnum((unsigned char)p->source[p->pos]) || c == '_')
+      { p->pos++; p->column++; c = p->source[p->pos]; }
     t.length = &p->source[p->pos] - t.start;
 
     if (
       t.length == 4 &&
       strncmp(t.start, "null", (int)t.length) == 0
     ) {
-      t._type = LITERAL;
-      t._literal_type = VALUE_NULL_LITERAL;
+      t.type = NOX_LITERAL;
+      t.literal_type = NOX_VALUE_NULL_LITERAL;
     }
 
     else if (
       t.length == 4 &&
       strncmp(t.start, "true", (int)t.length) == 0
     ) {
-      t._type = LITERAL;
-      t._literal_type = VALUE_TRUE;
+      t.type = NOX_LITERAL;
+      t.literal_type = NOX_VALUE_TRUE;
     }
 
     else if (
       t.length == 5 &&
       strncmp(t.start, "false", (int)t.length) == 0
     ) {
-      t._type = LITERAL;
-      t._literal_type = VALUE_FALSE;
+      t.type = NOX_LITERAL;
+      t.literal_type = NOX_VALUE_FALSE;
     }
 
-    // KEYWORDS 
+    // KEYWORDS
+    else if (
+      t.length == 4 &&
+      strncmp(t.start, "decl", (int)t.length) == 0
+    ) {
+      t.type = NOX_DECL;
+    }
     else if (
       t.length == 2 &&
       strncmp(t.start, "if", (int)t.length) == 0
     ) {
-      t._type = IF;
+      t.type = NOX_IF;
     }
     else if (
       t.length == 4 &&
       strncmp(t.start, "else", (int)t.length) == 0
     ) {
-      t._type = ELSE;
+      t.type = NOX_ELSE;
     }
     else if (
       t.length == 5 &&
       strncmp(t.start, "while", (int)t.length) == 0
     ) {
-      t._type = WHILE;
+      t.type = NOX_WHILE;
     }
     else if (
       t.length == 6 &&
       strncmp(t.start, "return", (int)t.length) == 0
     ) {
-      t._type = RETURN;
+      t.type = NOX_RETURN;
     }
 
     else if (
       t.length == 3 &&
       strncmp(t.start, "and", (int)t.length) == 0
     ) {
-      t._type = AND;
+      t.type = NOX_AND;
     }
     else if (
       t.length == 3 &&
       strncmp(t.start, "not", (int)t.length) == 0
     ) {
-      t._type = NOT;
+      t.type = NOX_NOT;
     }
     else if (
       t.length == 2 &&
       strncmp(t.start, "or", (int)t.length) == 0
     ) {
-      t._type = OR;
+      t.type = NOX_OR;
     }
+    else if (
+      t.length == 5 &&
+      strncmp(t.start, "break", (int)t.length) == 0
+    ) { t.type = NOX_BREAK; }
+    else if (
+      t.length == 8 &&
+      strncmp(t.start, "continue", 8) == 0
+    ) { t.type = NOX_CONTINUE; }
     else {
-      t._type = IDENTIFIER;
+      t.type = NOX_IDENTIFIER;
     }
 
     return t;
@@ -456,45 +713,45 @@ static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
 
 
   else if (c == '\0') {
-    t._type = EOF_TOKEN;
+    t.type = NOX_EOF_TOKEN;
     return t;
   }
   else {
 
     char msg[64];
     snprintf(msg, sizeof(msg),
-      "invalid token '%.*s' at line %zu",
+      "invalid token '%.*s'",
       (int)t.length,
-      t.start,
-      t.line
+      t.start
     );
 
-    __NoxError__* e =
-      __NoxError_create(
-      ERROR_LEXER,
-      msg,
-      t.line,
-      t.column,
-      t.column + t.length,
-      NULL
+    NoxObject_error* e =
+      NoxError_create(
+        p->filename,
+        NOX_ERROR_LEXER,
+        NOX_ERROR,
+        msg,
+        t.line,
+        t.column,
+        t.column + t.length,
+        NULL
     );
 
     if (e == NULL)
     {
-      _NOX_DEBUG_LOG(
-        DEBUG_ERROR, "LEXER",
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR, "LEXER",
         "next", "criação do erro falhou\n"
       );
     }
 
-    else if (!__NoxError_register(
+    else if (!NoxError_register(
         p->errors->registry,
-        e,
-        __NoxBool_TRUE_VALUE
+        e
       ))
       {
-        _NOX_DEBUG_LOG(
-          DEBUG_ERROR, "LEXER",
+        NOX_DEBUG_LOG(
+          NOX_DEBUG_ERROR, "LEXER",
           "next", "criação do registro falhou\n"
         );
       }
@@ -502,7 +759,7 @@ static inline __NoxToken__ __NoxLexer_next(__NoxLexer_pos* p) {
     p->pos++;
     p->column++;
 
-    __NoxError_free(e);
+    NoxError_free(e);
 
     return t;
   }

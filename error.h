@@ -11,108 +11,151 @@
 #include <string.h>
 
 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_note_copy(void* dest, const void* src)
+static inline Nox_BooleanType
+  NoxError_note_copy(void* dest, const void* src)
   {
     if (dest == NULL || src == NULL)
-      { return __NoxBool_FALSE_VALUE; }
+      { return NOX_BOOL_FALSE; }
 
-    *(__NoxError_note**)dest = (__NoxError_note*)src;
-    return __NoxBool_TRUE_VALUE;
+    /*
+     * Posse profunda: o array é dono da nota, então copiamos msg também.
+     * Assim o destructor pode liberar sem medo de double-free.
+     */
+    const NoxObject_error_note* orig = (const NoxObject_error_note*)src;
+    NoxObject_error_note* copy =
+      (NoxObject_error_note*)NOX_MEM_ALLOC(sizeof(NoxObject_error_note));
+    if (copy == NULL)
+      { return NOX_BOOL_FALSE; }
+
+    size_t len = strlen(orig->msg) + 1;
+    copy->msg = (char*)NOX_MEM_ALLOC(len);
+    if (copy->msg == NULL) {
+      NOX_MEM_FREE(copy);
+      return NOX_BOOL_FALSE;
+    }
+    memcpy(copy->msg, orig->msg, len);
+
+    copy->line = orig->line;
+    copy->column_start = orig->column_start;
+    copy->column_end = orig->column_end;
+
+    *(NoxObject_error_note**)dest = copy;
+    return NOX_BOOL_TRUE;
   }
 
 // Libera a nota apontada pelo ponteiro no slot
 static inline void
-  __NoxError_note_destructor(void* element) {
+  NoxError_note_destructor(void* element) {
     if (element == NULL) return;
 
-    __NoxError_note* n = *(__NoxError_note**)element;
+    NoxObject_error_note* n = *(NoxObject_error_note**)element;
     
     if (n != NULL) {
-      _NOX_FREE(n->msg);
-      _NOX_FREE(n);
+      NOX_MEM_FREE(n->msg);
+      NOX_MEM_FREE(n);
     }
   }
 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_set_message(__NoxError__* e, const char* msg) 
-  {
-    if (msg == NULL)
-      { return __NoxBool_FALSE_VALUE; }
-
-    if (!__NoxError_is_valid(e, __NoxBool_FALSE_VALUE))
-      { return __NoxBool_FALSE_VALUE; }
-
-    e->msg = (char*)_NOX_ALLOC(strlen(msg) + 1);
-    if (e->msg == NULL)
-      { return __NoxBool_FALSE_VALUE; }
-    strcpy(e->msg, msg);
-    return __NoxBool_TRUE_VALUE;
+// Release a note passed in by the caller on any error path.
+static inline void
+  NoxError_release_note(NoxObject_error_note* note) {
+    if (note == NULL)
+      { return; }
+    NOX_MEM_FREE(note->msg);
+    NOX_MEM_FREE(note);
   }
 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_set_position(
-      __NoxError__* e, 
+static inline Nox_BooleanType
+  NoxError_set_message(NoxObject_error* e, const char* msg) 
+  {
+    if (msg == NULL)
+      { return NOX_BOOL_FALSE; }
+
+    if (!NoxError_is_valid(e, NOX_BOOL_FALSE))
+      { return NOX_BOOL_FALSE; }
+
+    e->msg = (char*)NOX_MEM_ALLOC(strlen(msg) + 1);
+    if (e->msg == NULL)
+      { return NOX_BOOL_FALSE; }
+    strcpy(e->msg, msg);
+    return NOX_BOOL_TRUE;
+  }
+
+static inline Nox_BooleanType
+  NoxError_set_position(
+      NoxObject_error* e, 
       int line,
       int column_start,
       int column_end
     ) {
-    if (!__NoxError_is_valid(e, __NoxBool_TRUE_VALUE) || 
+    if (!NoxError_is_valid(e, NOX_BOOL_TRUE) || 
         line <= 0 ||
         column_start <= 0 || column_end < 0) 
-    { return __NoxBool_FALSE_VALUE; }
+    { return NOX_BOOL_FALSE; }
 
     e->line = line;
 
     e->column_start = column_start;
     e->column_end = column_end;
-    return __NoxBool_TRUE_VALUE;
+    return NOX_BOOL_TRUE;
   }
 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_free(__NoxError__* e)
-  { if (!__NoxError_is_valid(e, __NoxBool_FALSE_VALUE))
-      { return __NoxBool_FALSE_VALUE; }
-    _NOX_FREE(e->msg);
+static inline Nox_BooleanType
+  NoxError_free(NoxObject_error* e)
+  { if (!NoxError_is_valid(e, NOX_BOOL_FALSE))
+      { return NOX_BOOL_FALSE; }
+    NOX_MEM_FREE(e->msg);
 
     if (e->notes != NULL) {
       if (e->notes->data != NULL)
-        {__NoxDynaArr_free(e->notes->data);}
-      _NOX_FREE(e->notes);
+        {NoxDynaArr_free(e->notes->data);}
+      NOX_MEM_FREE(e->notes);
     }
-    _NOX_FREE(e);
-    return __NoxBool_TRUE_VALUE; }
+    NOX_MEM_FREE(e);
+    return NOX_BOOL_TRUE; }
 
-static inline __NoxError__*
-  __NoxError_create(
-    __NoxError_TYPE type,
+static inline NoxObject_error*
+  NoxError_create(
+    const char* filename,
+    Nox_ErrorType type,
+    Nox_ErrorSeverity severity,
     const char* msg,
     int line,
     int c_start,
     int c_end,
-    __NoxError_note* note
+    NoxObject_error_note* note
   ) {
-    if (msg == NULL)
-      { return NULL; }
+    if (msg == NULL) {
+      NoxError_release_note(note);
+      return NULL;
+    }
 
-    if (note != NULL && !__NoxError_note_is_valid(note))
-      { return NULL; }
+    if (note != NULL && !NoxError_note_is_valid(note)) {
+      NoxError_release_note(note);
+      return NULL;
+    }
 
-    __NoxError__* e =
-      (__NoxError__*)_NOX_ALLOC(sizeof(__NoxError__));
+    NoxObject_error* e =
+      (NoxObject_error*)NOX_MEM_ALLOC(sizeof(NoxObject_error));
 
-    if (e == NULL)
-      { return NULL; }
+    if (e == NULL) {
+      NoxError_release_note(note);
+      return NULL;
+    }
+
+    e->filename = (char*)filename;
 
     e->type = type;
     e->msg = NULL;
+    e->severity = severity;
 
-    if (!__NoxError_set_message(e, msg) ||
-        !__NoxError_set_position(e, line,
+    if (!NoxError_set_message(e, msg) ||
+        !NoxError_set_position(e, line,
                   c_start, c_end)
       )
-      { _NOX_FREE(e->msg);
-        _NOX_FREE(e);
+      { NOX_MEM_FREE(e->msg);
+        NOX_MEM_FREE(e);
+        NoxError_release_note(note);
         return NULL; }
 
     if (note == NULL){
@@ -120,31 +163,36 @@ static inline __NoxError__*
       return e;
     }
 
-    e->notes = (__NoxError_note_array*)
-      _NOX_ALLOC(sizeof(__NoxError_note_array));
+    e->notes = (NoxObject_error_note_array*)
+      NOX_MEM_ALLOC(sizeof(NoxObject_error_note_array));
 
     if (e->notes == NULL) {
+      NoxError_release_note(note);
       return e;
     }
 
-    e->notes->data = __NoxDynaArr_create(
-      sizeof(__NoxError_note*),
-      __NoxError_note_copy,
-      __NoxError_note_destructor,
+    e->notes->data = NoxDynaArr_create(
+      sizeof(NoxObject_error_note*),
+      NoxError_note_copy,
+      NoxError_note_destructor,
       NULL
     );
 
     if (e->notes->data == NULL) {
-      __NoxError_free(e);
+      NoxError_free(e);
+      NoxError_release_note(note);
       return NULL;
     }
 
-    if (!__NoxDynaArr_push(
+    if (!NoxDynaArr_push(
       e->notes->data,
       note,
-      sizeof(__NoxError_note*)
-      )) { __NoxError_free(e);
+      sizeof(NoxObject_error_note*)
+      )) { NoxError_free(e);
+          NoxError_release_note(note);
           return NULL; }
 
+    // Ownership ends here: the array holds a deep copy of the note.
+    NoxError_release_note(note);
     return e;
   }

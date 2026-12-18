@@ -1,7 +1,5 @@
-x = 10
+z = "abc"
 
-if x > 5 and x < 20 {
-    a = 1
-} else {
-    a = 0
+if z == null {
+  erro = true
 }

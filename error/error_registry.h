@@ -16,52 +16,52 @@
 
 // Dynamic Array Structures ======
 
-// NoxDynamicArray Destructor
-static inline void __NoxError_regarray_destructor(void* element)
+// NoxDynaArr Destructor
+static inline void NoxError_regarray_destructor(void* element)
 {
   if (element == NULL)
     { return; }
 
-  __NoxError_registration* e =
-    (__NoxError_registration*)element;
+  NoxObject_error_registration* e =
+    (NoxObject_error_registration*)element;
 
   if (e->error == NULL)
     { return; }
   
-  __NoxError_free(e->error);
+  NoxError_free(e->error);
 }
 
-// NoxDynamicArray Copier
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_regarray_copy(void* dest, const void* src)
+// NoxDynaArr Copier
+static inline Nox_BooleanType
+  NoxError_regarray_copy(void* dest, const void* src)
 {
   if (dest == NULL || src == NULL)
-    { return __NoxBool_FALSE_VALUE; }
+    { return NOX_BOOL_FALSE; }
 
-  __NoxError_registration* d = // destination
-    (__NoxError_registration*)dest;
+  NoxObject_error_registration* d = // destination
+    (NoxObject_error_registration*)dest;
 
-  __NoxError_registration* e = // element
-    (__NoxError_registration*)src;
+  NoxObject_error_registration* e = // element
+    (NoxObject_error_registration*)src;
 
   if (e->error == NULL)
-    { return __NoxBool_FALSE_VALUE; }
+    { return NOX_BOOL_FALSE; }
 
   if (e->error->msg == NULL)
-    { return __NoxBool_FALSE_VALUE; }
+    { return NOX_BOOL_FALSE; }
 
   d->id = e->id;
   d->fatal = e->fatal;
 
-  __NoxError_note* note_copy = NULL;
+  NoxObject_error_note* note_copy = NULL;
   if (e->error->notes != NULL && 
       e->error->notes->data != NULL && 
       e->error->notes->data->count > 0) {
       
-      __NoxError_note* orig = *(__NoxError_note**)
-        __NoxDynaArr_get(e->error->notes->data, 0);
+      NoxObject_error_note* orig = *(NoxObject_error_note**)
+        NoxDynaArr_get(e->error->notes->data, 0);
       if (orig != NULL) {
-          note_copy = __NoxError_create_note(
+          note_copy = NoxError_create_note(
               orig->msg,
               orig->line,
               orig->column_start,
@@ -70,8 +70,10 @@ static inline __NoxValue_BOOLEAN_TYPE
       }
   }
 
-  d->error = __NoxError_create(
+  d->error = NoxError_create(
+    e->error->filename,
     e->error->type,
+    e->error->severity,
     e->error->msg,
     e->error->line,
     e->error->column_start,
@@ -80,159 +82,198 @@ static inline __NoxValue_BOOLEAN_TYPE
   );
 
 
-  if (d->error == NULL)
-    { return __NoxBool_FALSE_VALUE; }
+  if (d->error == NULL) {
+    // NoxError_create releases the note on every failure path.
+    return NOX_BOOL_FALSE;
+  }
 
-  return __NoxBool_TRUE_VALUE;
+  /*
+  O NoxError_create carrega só a primeira nota;
+  as demais são copiadas aqui.
+  */
+  if (e->error->notes != NULL &&
+      e->error->notes->data != NULL &&
+      d->error->notes != NULL &&
+      d->error->notes->data != NULL) {
+    for (size_t i = 1; i < e->error->notes->data->count; i++) {
+      NoxObject_error_note* orig = *(NoxObject_error_note**)
+        NoxDynaArr_get(e->error->notes->data, i);
+      if (orig == NULL)
+        { continue; }
+
+      NoxObject_error_note* extra = NoxError_create_note(
+        orig->msg,
+        orig->line,
+        orig->column_start,
+        orig->column_end
+      );
+      if (extra == NULL)
+        { continue; }
+
+      if (!NoxDynaArr_push(
+        d->error->notes->data,
+        &extra,
+        sizeof(NoxObject_error_note*)
+      )) {
+        NoxError_release_note(extra);
+        continue;
+      }
+
+      // The array deep-copies the note; the temporary is ours.
+      NoxError_release_note(extra);
+    }
+  }
+
+  return NOX_BOOL_TRUE;
 }
 
-// NoxDynamicArray Comparator Criteria
+// NoxDynaArr Comparator Criteria
 // parameter 'config' defined in 'structures.h'
 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_regarray_criteria
-    ( const __NoxError_registration* r,
-      const __NoxError_regarray_find_config* config)
+static inline Nox_BooleanType
+  NoxError_regarray_criteria
+    ( const NoxObject_error_registration* r,
+      const NoxObject_error_find_config* config)
   {
     if (r == NULL || 
         config == NULL)
-    { return __NoxBool_FALSE_VALUE; }
-    if (!__NoxError_is_valid(r->error,
-            __NoxBool_FALSE_VALUE)) {
-      return __NoxBool_FALSE_VALUE;
+    { return NOX_BOOL_FALSE; }
+    if (!NoxError_is_valid(r->error,
+            NOX_BOOL_FALSE)) {
+      return NOX_BOOL_FALSE;
     }
 
     switch (config->mode) {
       case NOX_REG_FIND_FATAL: {
         return (r->fatal == config->expected.fatal)
-          ? __NoxBool_TRUE_VALUE
-          : __NoxBool_FALSE_VALUE;
+          ? NOX_BOOL_TRUE
+          : NOX_BOOL_FALSE;
       }
 
       case NOX_REG_FIND_ID: {
         return (r->id == config->expected.id)
-          ? __NoxBool_TRUE_VALUE
-          : __NoxBool_FALSE_VALUE;
+          ? NOX_BOOL_TRUE
+          : NOX_BOOL_FALSE;
       }
 
       case NOX_REG_FIND_MSG: {
         if (r->error->msg == NULL ||
             config->expected.msg == NULL)
-          { return __NoxBool_FALSE_VALUE; }
+          { return NOX_BOOL_FALSE; }
         return strcmp(r->error->msg,config->expected.msg)==0
-          ? __NoxBool_TRUE_VALUE
-          : __NoxBool_FALSE_VALUE;
+          ? NOX_BOOL_TRUE
+          : NOX_BOOL_FALSE;
       }
 
       case NOX_REG_FIND_TYPE: {
         return (r->error->type == config->expected.type)
-          ? __NoxBool_TRUE_VALUE
-          : __NoxBool_FALSE_VALUE;
+          ? NOX_BOOL_TRUE
+          : NOX_BOOL_FALSE;
       }
 
-      default: return __NoxBool_FALSE_VALUE;
+      default: return NOX_BOOL_FALSE;
     }
   }
 
-// NoxDynamicArray Comparator
+// NoxDynaArr Comparator
 /* 
 'criteria' param is a struct, defined
 in 'structures.h' named:
-'__NoxError_regarray_find_config'
+'NoxObject_error_find_config'
 */ 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_regarray_comparator
+static inline Nox_BooleanType
+  NoxError_regarray_comparator
     (const void* element, const void* criteria)
   {
     if (element == NULL ||
         criteria == NULL)
-      { return __NoxBool_FALSE_VALUE; }
+      { return NOX_BOOL_FALSE; }
 
-    __NoxError_registration* e =
-      (__NoxError_registration*)element;
+    NoxObject_error_registration* e =
+      (NoxObject_error_registration*)element;
 
-    __NoxError_regarray_find_config* c =
-    (__NoxError_regarray_find_config*)criteria;
+    NoxObject_error_find_config* c =
+    (NoxObject_error_find_config*)criteria;
 
     return \
-      __NoxError_regarray_criteria(e, c);
+      NoxError_regarray_criteria(e, c);
   }
 // ===============================
 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_regarray_is_valid
-    (__NoxError_regarray* arr)
+static inline Nox_BooleanType
+  NoxError_regarray_is_valid
+    (NoxObject_error_registry* arr)
   { if (arr == NULL || arr->data == NULL)
-      { return __NoxBool_FALSE_VALUE; }
-    return __NoxDynaArr_is_valid(arr->data); }
+      { return NOX_BOOL_FALSE; }
+    return NoxDynaArr_is_valid(arr->data); }
 
 static inline int
-  __NoxError_get_index
-    (__NoxError_regarray* arr,
-    __NoxError_registration* e) {
-  if (!__NoxError_regarray_is_valid(arr))
+  NoxError_get_index
+    (NoxObject_error_registry* arr,
+    NoxObject_error_registration* e) {
+  if (!NoxError_regarray_is_valid(arr))
     { return -1; }
   if (e == NULL)
     { return -1; }
   else if (
-    !__NoxError_is_valid(e->error, __NoxBool_FALSE_VALUE)
+    !NoxError_is_valid(e->error, NOX_BOOL_FALSE)
   ) { return -1; }
 
-  __NoxError_regarray_find_config c = {
+  NoxObject_error_find_config c = {
     .mode = NOX_REG_FIND_ID,
     .expected = {
       .id = e->id
     }
   };
 
-  int index = __NoxDynaArr_find(arr->data, &c);
+  int index = NoxDynaArr_find(arr->data, &c);
   return index;
 }
 
 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_regarray_clear
-    (__NoxError_regarray* arr) {
-    if (!__NoxError_regarray_is_valid(arr) ||
-        !__NoxDynaArr_free(arr->data))
-      { return __NoxBool_FALSE_VALUE; }
+static inline Nox_BooleanType
+  NoxError_regarray_clear
+    (NoxObject_error_registry* arr) {
+    if (!NoxError_regarray_is_valid(arr) ||
+        !NoxDynaArr_free(arr->data))
+      { return NOX_BOOL_FALSE; }
 
     arr->data = NULL;
     arr->next_id = 0;
-    return __NoxBool_TRUE_VALUE;
+    return NOX_BOOL_TRUE;
   }
 
 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_regarray_free
-    (__NoxError_regarray* arr) {
-    if (!__NoxError_regarray_clear(arr))
-      { return __NoxBool_FALSE_VALUE; }
+static inline Nox_BooleanType
+  NoxError_regarray_free
+    (NoxObject_error_registry* arr) {
+    if (!NoxError_regarray_clear(arr))
+      { return NOX_BOOL_FALSE; }
 
-    _NOX_FREE(arr);
-    return __NoxBool_TRUE_VALUE;
+    NOX_MEM_FREE(arr);
+    return NOX_BOOL_TRUE;
   }
 
 
-static inline __NoxError_regarray*
-  __NoxError_create_regarray()
+static inline NoxObject_error_registry*
+  NoxError_create_regarray()
   {
-    __NoxError_regarray* arr = 
-      (__NoxError_regarray*) \
-      _NOX_ALLOC(sizeof(__NoxError_regarray));
+    NoxObject_error_registry* arr = 
+      (NoxObject_error_registry*) \
+      NOX_MEM_ALLOC(sizeof(NoxObject_error_registry));
 
     if (arr == NULL) 
       { return NULL; }
 
-    arr->data = __NoxDynaArr_create(
-      sizeof(__NoxError_registration),
-      __NoxError_regarray_copy,
-      __NoxError_regarray_destructor,
-      __NoxError_regarray_comparator
+    arr->data = NoxDynaArr_create(
+      sizeof(NoxObject_error_registration),
+      NoxError_regarray_copy,
+      NoxError_regarray_destructor,
+      NoxError_regarray_comparator
     );
 
     if (arr->data == NULL)
-      { _NOX_FREE(arr);
+      { NOX_MEM_FREE(arr);
         return NULL; }
 
     arr->next_id = 0;
@@ -241,108 +282,109 @@ static inline __NoxError_regarray*
   }
 
 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_register(
-    __NoxError_regarray* arr,
-    __NoxError__* error,
-    __NoxValue_BOOLEAN_TYPE fatal
+static inline Nox_BooleanType
+  NoxError_register(
+    NoxObject_error_registry* arr,
+    NoxObject_error* error
   ) {
-    if (!__NoxError_regarray_is_valid(arr) ||
-        !__NoxError_is_valid(error, __NoxBool_FALSE_VALUE))
-    { return __NoxBool_FALSE_VALUE; }
+    if (!NoxError_regarray_is_valid(arr) ||
+        !NoxError_is_valid(error, NOX_BOOL_FALSE))
+    { return NOX_BOOL_FALSE; }
 
-    __NoxError_registration reg;
-    reg.fatal = fatal;
+    NoxObject_error_registration reg;
+    reg.fatal = (error->severity == NOX_ERROR)
+      ? NOX_BOOL_TRUE
+      : NOX_BOOL_FALSE;
     reg.error = error;
     reg.id = arr->next_id + 1;
 
-    if (!__NoxDynaArr_push(
+    if (!NoxDynaArr_push(
         arr->data,
         &reg,
         sizeof(reg)
       ))
-      { return __NoxBool_FALSE_VALUE; }
+      { return NOX_BOOL_FALSE; }
 
     arr->next_id++;
-    return __NoxBool_TRUE_VALUE;
+    return NOX_BOOL_TRUE;
   }
 
 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxError_regarray_remove(
-    __NoxError_regarray* arr,
-    __NoxError_registration* e
+static inline Nox_BooleanType
+  NoxError_regarray_remove(
+    NoxObject_error_registry* arr,
+    NoxObject_error_registration* e
   ) {
-  if (!__NoxError_regarray_is_valid(arr) ||
+  if (!NoxError_regarray_is_valid(arr) ||
       e == NULL)
-  { return __NoxBool_FALSE_VALUE; }
+  { return NOX_BOOL_FALSE; }
 
-  if (!__NoxError_is_valid(e->error, __NoxBool_FALSE_VALUE))
-  { return __NoxBool_FALSE_VALUE; }
+  if (!NoxError_is_valid(e->error, NOX_BOOL_FALSE))
+  { return NOX_BOOL_FALSE; }
 
-  int index = __NoxError_get_index(arr, e);
+  int index = NoxError_get_index(arr, e);
 
   if (index == -1)
-    { return __NoxBool_FALSE_VALUE; }
+    { return NOX_BOOL_FALSE; }
 
-  return __NoxDynaArr_remove(arr->data, index);
+  return NoxDynaArr_remove(arr->data, index);
 }
 
 
-static inline __NoxError_registration*
-  __NoxError_get_first
-    (__NoxError_regarray* arr) {
-    if (!__NoxError_regarray_is_valid(arr))
+static inline NoxObject_error_registration*
+  NoxError_get_first
+    (NoxObject_error_registry* arr) {
+    if (!NoxError_regarray_is_valid(arr))
       { return NULL; }
-    else return (__NoxError_registration*) \
-      __NoxDynaArr_get(arr->data, 0);
+    else return (NoxObject_error_registration*) \
+      NoxDynaArr_get(arr->data, 0);
   }
 
-static inline __NoxError_registration*
-  __NoxError_get_last
-    (__NoxError_regarray* arr) {
-    if (!__NoxError_regarray_is_valid(arr))
+static inline NoxObject_error_registration*
+  NoxError_get_last
+    (NoxObject_error_registry* arr) {
+    if (!NoxError_regarray_is_valid(arr))
       { return NULL; }
-    else return (__NoxError_registration*) \
-      __NoxDynaArr_get(arr->data, arr->data->count - 1);
+    else return (NoxObject_error_registration*) \
+      NoxDynaArr_get(arr->data, arr->data->count - 1);
   }
 
-static inline __NoxError_registration*
-  __NoxError_get_first_fatal
-    (__NoxError_regarray* arr) {
-    if (!__NoxError_regarray_is_valid(arr))
+static inline NoxObject_error_registration*
+  NoxError_get_first_fatal
+    (NoxObject_error_registry* arr) {
+    if (!NoxError_regarray_is_valid(arr))
       { return NULL; }
 
-    __NoxError_regarray_find_config c = {
+    NoxObject_error_find_config c = {
       .mode = NOX_REG_FIND_FATAL,
       .expected = {
-        .fatal = __NoxBool_TRUE_VALUE,
+        .fatal = NOX_BOOL_TRUE,
       }
     };
 
-    int index = __NoxDynaArr_find(arr->data, &c);
+    int index = NoxDynaArr_find(arr->data, &c);
     if (index != -1)
-      { return (__NoxError_registration*)\
-        __NoxDynaArr_get(arr->data, index); }
+      { return (NoxObject_error_registration*)\
+        NoxDynaArr_get(arr->data, index); }
     return NULL;
   }
 
-static inline __NoxError_registration*
-  __NoxError_get_last_fatal
-  (__NoxError_regarray* arr) {
-    if (!__NoxError_regarray_is_valid(arr))
+static inline NoxObject_error_registration*
+  NoxError_get_last_fatal
+  (NoxObject_error_registry* arr) {
+    if (!NoxError_regarray_is_valid(arr))
       { return NULL; }
 
-    __NoxError_regarray_find_config c = {
+    NoxObject_error_find_config c = {
       .mode = NOX_REG_FIND_FATAL,
       .expected = {
-        .fatal = __NoxBool_TRUE_VALUE,
+        .fatal = NOX_BOOL_TRUE,
       }
     };
 
-    int index = __NoxDynaArr_find_last(arr->data, &c);
+    int index = NoxDynaArr_find_last(arr->data, &c);
     if (index != -1)
-      { return (__NoxError_registration*)\
-        __NoxDynaArr_get(arr->data, index); }
+      { return (NoxObject_error_registration*)\
+        NoxDynaArr_get(arr->data, index); }
     return NULL;
   }

@@ -6,35 +6,35 @@
 // structures.h
 
 typedef enum {
-__NoxBool_FALSE_VALUE,
-__NoxBool_TRUE_VALUE
-} __NoxValue_BOOLEAN_TYPE;
+NOX_BOOL_FALSE,
+NOX_BOOL_TRUE
+} Nox_BooleanType;
 
 // ==== DYNAMIC ARRAY ====
 
 // Destructor, destroy a single element
-typedef void (__NoxDynaArr_destructor)(void* element);
+typedef void (NoxObject_dynamic_array_destructor)(void* element);
 
 // Copy, used by dynamic array to copy a @src to @dest
-typedef __NoxValue_BOOLEAN_TYPE
-  (__NoxDynaArr_copy)(void* dest, const void* src);
+typedef Nox_BooleanType
+  (NoxObject_dynamic_array_copy)(void* dest, const void* src);
 
 // Compare, used by search of dynamic array
-typedef __NoxValue_BOOLEAN_TYPE
-  (__NoxDynaArr_compare)
+typedef Nox_BooleanType
+  (NoxObject_dynamic_array_compare)
   (const void* element, const void* criteria);
 
 
   typedef
-struct __NoxDynaArr__ {
+struct NoxObject_dynamic_array {
   void* data;
   size_t count;
   size_t capacity;
   size_t element_size;
-  __NoxDynaArr_destructor* destructor;
-  __NoxDynaArr_copy* copier;
-  __NoxDynaArr_compare* comparator;
-} __NoxDynaArr__;
+  NoxObject_dynamic_array_destructor* destructor;
+  NoxObject_dynamic_array_copy* copier;
+  NoxObject_dynamic_array_compare* comparator;
+} NoxObject_dynamic_array;
 
 // =======================
 
@@ -42,9 +42,9 @@ struct __NoxDynaArr__ {
 
   typedef
 struct {
-  __NoxDynaArr__* data;
+  NoxObject_dynamic_array* data;
   int initialized;
-} __NoxMem_context;
+} NoxObject_memory_context;
 
   typedef 
 struct {
@@ -53,7 +53,7 @@ struct {
   int size;
   const char* caller;
   const char* func;
-} __NoxMem_record;
+} NoxObject_memory_record;
 
 // =======================
 
@@ -61,72 +61,78 @@ struct {
 
 typedef enum
 {
-NEW_LINE, // '\n'
+NOX_NEW_LINE, // '\n'
+NOX_SEMICOLON, // ';'
 
-IDENTIFIER, // variável
-LITERAL, // valor literal
+NOX_IDENTIFIER, // variável
+NOX_LITERAL, // valor literal
 
-PLUS, // '+'
-MINUS, // '-'
-STAR, // '*'
-SLASH, // '/'
-PERCENT, // '%'
+NOX_INCREMENT, // '++'
+NOX_DECREMENT, // '--'
 
-EQUAL, // '=='
-NOT_EQUAL, // '!='
-LESS, // '<'
-GREATER, // '>'
-LESS_EQUAL, // '<='
-GREATER_EQUAL, // '>='
+NOX_PLUS, // '+'
+NOX_MINUS, // '-'
+NOX_STAR, // '*'
+NOX_SLASH, // '/'
+NOX_PERCENT, // '%'
 
-ASSIGN, // '='
-PLUS_ASSIGN, // '+='
-MINUS_ASSIGN, // '-='
-STAR_ASSIGN, // '*='
-SLASH_ASSIGN, // '/='
-PERCENT_ASSIGN, // '%='
+NOX_EQUAL, // '=='
+NOX_NOT_EQUAL, // '!='
+NOX_LESS, // '<'
+NOX_GREATER, // '>'
+NOX_LESS_EQUAL, // '<='
+NOX_GREATER_EQUAL, // '>='
 
-SHOW_LINE, // função de mostrar mensagem
+NOX_ASSIGN, // '='
+NOX_PLUS_ASSIGN, // '+='
+NOX_MINUS_ASSIGN, // '-='
+NOX_STAR_ASSIGN, // '*='
+NOX_SLASH_ASSIGN, // '/='
+NOX_PERCENT_ASSIGN, // '%='
 
-LPAREN, // '('
-RPAREN, // ')'
-LBRACE, // '{'
-RBRACE, // '}'
-PIPE, // '|'
+NOX_LPAREN, // '('
+NOX_RPAREN, // ')'
+NOX_LBRACE, // '{'
+NOX_RBRACE, // '}'
+NOX_PIPE, // '|'
 
-IF,
-ELSE, 
-WHILE,
-RETURN,
+NOX_DECL, // 'decl' to declare something without initial value/implementation
+NOX_IF,
+NOX_ELSE, 
+NOX_WHILE,
+NOX_RETURN,
 
-AND,
-OR,
-NOT,
+NOX_AND,
+NOX_OR,
+NOX_NOT,
 
-INVALID_TOKEN,
-EOF_TOKEN,
+NOX_BREAK,
+NOX_CONTINUE,
+
+NOX_INVALID_TOKEN,
+NOX_EOF_TOKEN,
 } 
-__NoxToken_TYPE;
+Nox_TokenType;
 
 typedef enum {
-VALUE_NONE,
-VALUE_INT_LITERAL,
-VALUE_FLOAT_LITERAL,
-VALUE_STRING_LITERAL,
-VALUE_TRUE,
-VALUE_FALSE,
-VALUE_NULL_LITERAL
-} __NoxToken_LITERAL_TYPE;
+NOX_VALUE_NONE,
+NOX_VALUE_INT_LITERAL,
+NOX_VALUE_FLOAT_LITERAL,
+NOX_VALUE_STRING_LITERAL,
+NOX_VALUE_TRUE,
+NOX_VALUE_FALSE,
+NOX_VALUE_NULL_LITERAL
+} Nox_TokenLiteralType;
 
 typedef struct {
-  __NoxToken_TYPE _type;
-  __NoxToken_LITERAL_TYPE _literal_type;
+  Nox_TokenType type;
+  Nox_TokenLiteralType literal_type;
   const char* start;
 
   size_t line;
   size_t column;
 
   size_t length;
-} __NoxToken__;
+} NoxObject_token;
 
 // ===============

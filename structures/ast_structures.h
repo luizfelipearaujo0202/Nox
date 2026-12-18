@@ -4,100 +4,162 @@
 
 #include <stddef.h>
 #include "structures.h"
-#include "../parser/var/var.h"
+#include "../var/var.h"
 #include "../error/error_structures.h"
 
 typedef enum {
-AST_LITERAL,
-AST_IDENTIFIER,
-AST_BINARY,
-AST_UNARY,
-AST_ASSIGNMENT,
+NOX_AST_LITERAL,
+NOX_AST_IDENTIFIER,
+NOX_AST_BINARY,
+NOX_AST_UNARY,
 
-AST_IF
-} __NoxAST_TYPE;
+NOX_AST_ASSIGNMENT,
+
+NOX_AST_BLOCK,
+NOX_AST_IF,
+NOX_AST_WHILE,
+
+NOX_AST_BREAK,
+NOX_AST_CONTINUE
+} Nox_ASTNodeType;
 
 typedef enum {
-AST_PLUS,
-AST_MINUS,
-AST_MULTIPLY,
-AST_DIVIDE,
-AST_MODULE,
+NOX_AST_PLUS,
+NOX_AST_MINUS,
+NOX_AST_MULTIPLY,
+NOX_AST_DIVIDE,
+NOX_AST_MODULE,
 
-AST_EQUAL,        // ==
-AST_NOT_EQUAL,    // !=
-AST_LESS,         // <
-AST_GREATER,      // >
-AST_LESS_EQUAL,   // <=
-AST_GREATER_EQUAL,// >=
+NOX_AST_EQUAL,        // ==
+NOX_AST_NOT_EQUAL,    // !=
+NOX_AST_LESS,         // <
+NOX_AST_GREATER,      // >
+NOX_AST_LESS_EQUAL,   // <=
+NOX_AST_GREATER_EQUAL,// >=
 
-AST_AND,
-AST_OR
-} __NoxAST_OPERATOR;
+NOX_AST_AND,
+NOX_AST_OR,
+NOX_AST_NOT
+} Nox_ASTOperator;
 
 
   typedef 
-struct __NoxAST_NODE {
-  __NoxAST_TYPE _type;
+struct NoxObject_AST_node {
+  Nox_ASTNodeType type;
 
   union {
-    __NoxToken__* token;
+    NoxObject_token* token;
 
+    // Unary
     struct {
-      struct __NoxAST_NODE* left;
-      __NoxAST_OPERATOR op;
-      struct __NoxAST_NODE* right;
+      NoxObject_token* token;
+      struct NoxObject_AST_node* operation;
+      Nox_ASTOperator operand;
+    } unary;
+
+    // Binary
+    struct {
+      struct NoxObject_AST_node* left;
+      Nox_ASTOperator op;
+      NoxObject_token* op_token;
+      struct NoxObject_AST_node* right;
     } binary;
 
-    struct {
-      struct __NoxAST_NODE* identifier;
-      struct __NoxAST_NODE* value;
 
-      __NoxValue_BOOLEAN_TYPE explicit_type;
-      __NoxVar_value_type type;
+    // Assignment
+    struct {
+      struct NoxObject_AST_node* identifier;
+      struct NoxObject_AST_node* value;
+
+      Nox_BooleanType explicit_type;
+      Nox_ValueType type;
     } assignment;
 
+
+    // Block
     struct {
-      struct __NoxAST_NODE* condition;
-      __NoxDynaArr__* then_branch; // Array of NODE*
-      __NoxDynaArr__* else_branch; // Array of NODE*
+      NoxObject_token* brace_token;
+      NoxObject_dynamic_array* statements; // Node* array
+    } block;
+
+
+    // If statement
+    struct {
+      NoxObject_token* if_token;
+      NoxObject_token* else_token;
+      struct NoxObject_AST_node* condition;
+      NoxObject_dynamic_array* then_branch; // Node* array
+      NoxObject_dynamic_array* else_branch; // Node* array
     } if_statement;
-  
+
+
+    // While statement
+    struct {
+      NoxObject_token* while_token;
+      struct NoxObject_AST_node* condition;
+      NoxObject_dynamic_array* body; // Node* array
+    } while_statement;
+
+
   } data;
-} __NoxAST_NODE;
+} NoxObject_AST_node;
 
   typedef
 struct {
-  __NoxDynaArr__* statements;
-} __NoxAST_PROGRAM;
+  NoxObject_dynamic_array* statements;
+} NoxObject_AST_program;
 
 typedef struct {
+  size_t loop_depth;
   size_t count;
   size_t pos;
-  __NoxToken__* tokens;
-  __NoxError_context* errors;
-} parser_info;
+  NoxObject_token* tokens;
+  NoxObject_error_context* errors;
+  Nox_BooleanType diagnostic;
+} NoxObject_parser_info;
 
 
 /*
 Função auxiliar para coleção do
 primeiro token de um node
 */
-static inline const __NoxToken__*
-__NoxAST_get_first_token(const __NoxAST_NODE* node) {
+static inline const NoxObject_token*
+NoxAST_get_first_token(const NoxObject_AST_node* node) {
   if (node == NULL)
     { return NULL; }
 
-  switch(node->_type) {
-    case AST_LITERAL:
-
-    case AST_IDENTIFIER:
+  switch(node->type) {
+    case NOX_AST_CONTINUE:   // fall-through
+    case NOX_AST_BREAK:      // fall-through
+    case NOX_AST_IDENTIFIER: // fall-through
+    case NOX_AST_LITERAL: // <--to here
       return node->data.token;
 
-    case AST_BINARY:
-      return __NoxAST_get_first_token(
+    case NOX_AST_BINARY:
+      if (node->data.binary.left == NULL)
+        { return NULL; } 
+      return NoxAST_get_first_token(
         node->data.binary.left
       );
+
+    case NOX_AST_ASSIGNMENT:
+      if (node->data.assignment.identifier == NULL)
+        { return NULL; }
+      return NoxAST_get_first_token(
+        node->data.assignment.identifier
+      );
+
+    case NOX_AST_BLOCK:
+      return node->data.block.brace_token;
+
+    case NOX_AST_UNARY:
+      return node->data.unary.token;
+
+    case NOX_AST_IF:
+      return node->data.if_statement.if_token;
+
+    case NOX_AST_WHILE:
+      return node->data.while_statement.while_token;
 
     default: return NULL;
   }

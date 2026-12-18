@@ -9,13 +9,14 @@
 struct {
   size_t start;
   size_t length;
-} __NoxError_source_line;
+} NoxObject_error_source_line;
 
   typedef 
 struct {
+  const char* filename;
   const char* src;
-  __NoxError_source_line* line;
-} __NoxError_source;
+  NoxObject_error_source_line* line;
+} NoxObject_error_source;
 
   typedef
 struct {
@@ -24,48 +25,57 @@ struct {
 
   int column_start;
   int column_end;
-} __NoxError_note;
+} NoxObject_error_note;
 
   typedef
 struct {
-  __NoxDynaArr__* data;
-} __NoxError_note_array;
+  NoxObject_dynamic_array* data;
+} NoxObject_error_note_array;
 
 typedef enum {
-ERROR_LEXER,
-ERROR_SYNTAX,
-ERROR_SEMANTIC,
-ERROR_TYPE,
-ERROR_NAME,
-ERROR_VALUE,
-ERROR_RUNTIME,
-ERROR_EXPRESSION
-} __NoxError_TYPE;
+NOX_ERROR_WARNING,
+NOX_ERROR_LEXER,
+NOX_ERROR_SYNTAX,
+NOX_ERROR_SEMANTIC,
+NOX_ERROR_TYPE,
+NOX_ERROR_NAME,
+NOX_ERROR_VALUE,
+NOX_ERROR_RUNTIME,
+NOX_ERROR_EXPRESSION
+} Nox_ErrorType;
+
+typedef enum {
+NOX_ERROR,
+NOX_WARNING
+} Nox_ErrorSeverity;
 
   typedef 
 struct {
-  __NoxError_TYPE type;
+  char* filename;
+
+  Nox_ErrorType type;
+  Nox_ErrorSeverity severity;
   char* msg;
   int line;
 
   int column_start;
   int column_end;
 
-  __NoxError_note_array* notes;
-} __NoxError__;
+  NoxObject_error_note_array* notes;
+} NoxObject_error;
 
   typedef
 struct {
-  __NoxError__* error;
+  NoxObject_error* error;
   size_t id;
-  __NoxValue_BOOLEAN_TYPE fatal;
-} __NoxError_registration;
+  Nox_BooleanType fatal;
+} NoxObject_error_registration;
 
   typedef 
 struct {
-  __NoxDynaArr__* data;
+  NoxObject_dynamic_array* data;
   size_t next_id;
-} __NoxError_regarray;
+} NoxObject_error_registry;
 
 typedef
   enum {
@@ -73,20 +83,21 @@ typedef
     NOX_REG_FIND_FATAL,
     NOX_REG_FIND_TYPE,
     NOX_REG_FIND_MSG
-} __NoxError_regarray_find_mode;
+} Nox_ErrorFindMode;
 
 typedef
   struct {
-  __NoxError_regarray_find_mode mode;
+  Nox_ErrorFindMode mode;
   union {
-    __NoxError_TYPE type;
+    Nox_ErrorType type;
     size_t id;
-    __NoxValue_BOOLEAN_TYPE fatal;
+    Nox_BooleanType fatal;
     const char* msg;
   } expected;
-} __NoxError_regarray_find_config;
+} NoxObject_error_find_config;
 
   typedef
 struct {
-  __NoxError_regarray* registry;
-} __NoxError_context;
+  char* filename;
+  NoxObject_error_registry* registry;
+} NoxObject_error_context;

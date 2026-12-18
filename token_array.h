@@ -4,42 +4,59 @@
 #include "structures/structures.h"
 #include "mem_logger.h"
 
+#include <stdint.h>
+
 typedef struct {
-    __NoxToken__* data;
+    NoxObject_token* data;
     size_t count;
     size_t capacity;
-} __NoxToken_array;
+} NoxObject_token_array;
 
 
-static inline __NoxValue_BOOLEAN_TYPE
-  __NoxToken_array_push(
-    __NoxToken_array* arr,
-    __NoxToken__ token
+static inline Nox_BooleanType
+  NoxToken_array_push(
+    NoxObject_token_array* arr,
+    NoxObject_token token
 ) {
+  /* Guarda contra ponteiro nulo e overflow de capacidade/tamanho. */
+  if (arr == NULL) {
+    return NOX_BOOL_FALSE;
+  }
+
   if (arr->count == arr->capacity) {
     size_t cap = arr->capacity == 0
       ? 16
       : arr->capacity * 2;
 
-    void* data = _NOX_REALLOC(
+    /* Guard against size_t overflow before computing the allocation size. */
+    if (cap < arr->capacity ||
+        cap > (SIZE_MAX / sizeof(NoxObject_token))) {
+      return NOX_BOOL_FALSE;
+    }
+
+    void* data = NOX_MEM_REALLOC(
       arr->data,
-        cap * sizeof(__NoxToken__)
+        cap * sizeof(NoxObject_token)
       );
 
     if (data == NULL) {
-      return __NoxBool_FALSE_VALUE;
+      return NOX_BOOL_FALSE;
     }
 
-    arr->data = (__NoxToken__*)data;
+    arr->data = (NoxObject_token*)data;
     arr->capacity = cap;
   }
 
   arr->data[arr->count++] = token;
-  return __NoxBool_TRUE_VALUE;
+  return NOX_BOOL_TRUE;
 }
 
-static inline void __NoxToken_array_free(__NoxToken_array* arr) {
-  _NOX_FREE(arr->data);
+static inline void NoxToken_array_free(NoxObject_token_array* arr) {
+  if (arr == NULL) {
+    return;
+  }
+
+  NOX_MEM_FREE(arr->data);
 
   arr->data = NULL;
   arr->count = 0;

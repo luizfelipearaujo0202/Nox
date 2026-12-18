@@ -1,13 +1,17 @@
 #define _GNU_SOURCE // permitir strtok_r
 // main.c
 
+#include "error/error_aux.h"
+#include "error/error_structures.h"
+
 #include <string.h>
 #include <stdio.h>
 
 #include "mem_logger.h"
 
 #include "error/error_registry.h"
-#include "parser/var/var_table.h"
+#include "var/var_table.h"
+#include "var/var_scope.h"
 
 #include "structures/exec_structures.h"
 #include "structures/ast_structures.h"
@@ -20,18 +24,77 @@
 
 #include "parser/parser.h"
 #include "lexer.h"
+#include "semantic_analyzer.h"
 #include "executor.h"
 
 #include "error.h"
 #include "debug.h"
 
-unsigned int _NOX_DEBUG_ENABLED = 0;
+unsigned int NOX_DEBUG_ENABLED = 0;
+// Master switch decided by main: -debug=... != none turns logging on.
+unsigned int NOX_DEBUG = 0;
+unsigned int NOX_DIAGNOSTIC_MODE = 0;
 
 #include "globals.h"
 
+// Helper to show errors
+int NoxMain_show_errors(
+  const char* source,
+  NoxObject_error_registry* arr
+) {
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+    "MAIN",
+    "",
+    "Iniciando loop para logs de erros\n"
+  );
+  while (arr->data->count > 0) {
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+      "MAIN",
+      "",
+      "======= count = %zu =======\n",
+      arr->data->count
+    );
+
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+      "MAIN",
+      "",
+      "Coletando registro de erro\n"
+    );
+    NoxObject_error_registration* e =
+        NoxError_get_first(arr);
+    if (e == NULL || e->error == NULL) 
+      { NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+          "MAIN",
+          "",
+          "erro nulo: finalizando loop\n"
+        );
+        return 1; }
+
+    NoxError_render_line(e->error, source);
+
+    if (!NoxError_regarray_remove(arr, e)) {
+      NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+        "MAIN",
+        "",
+        "não pôde remover registro\n"
+      );
+      return 1;
+    }
+  }
+
+  return 0;
+}
+
+/* Limpeza central: evita esquecer NOX_MEM_DESTROY() nos retornos iniciais. */
+static inline int NoxMain_cleanup_and_exit(int code) {
+  NOX_MEM_DESTROY();
+  return code;
+}
+
 int main(int argc, char* argv[]) {
   if (argc < 2) {
-    printf("Uso: %s <arquivo.nox>\n", argv[0]);
+    /* Guard argv[0] in case the runtime provides argc < 1. */
+    printf("Uso: %s <arquivo.nox>\n", (argc >= 1 && argv[0] != NULL) ? argv[0] : "nox");
     return 1;
   }
 
@@ -40,49 +103,65 @@ int main(int argc, char* argv[]) {
   A função atribui valores à um contexto onde cada
   malloc, free e realloc é guardado se possível
   */
-  _NOX_MEM_INIT();
+  NOX_MEM_INIT();
 
   char* filename = NULL;
-  if (argc <= 3) {
+  if (argc >= 2) {
     for (int i = 1; i < argc; i++) {
-      if (strncmp(argv[i], "-debug=", 7) == 0)
+      if (strcmp(argv[i], "--diag") == 0) {
+        NOX_DIAGNOSTIC_MODE = 1;
+        printf(NOX_COLOR_WARNING "WARNING: diagnostic mode (--diag) may produce cascading errors caused by parser error recovery\n\n" NOX_COLOR_RESET);
+      }
+      else if (strncmp(argv[i], "-debug=", 7) == 0)
       {
         char* saveptr = NULL;
         char* token = strtok_r(argv[i] + 7, ",", &saveptr);
         while (token != NULL) {
           if (strcmp(token, "all") == 0)
-            { _NOX_DEBUG_ENABLED = DEBUG_ALL; }
-          else if (strcmp(token, "none") == 0)
-            { _NOX_DEBUG_ENABLED = DEBUG_NONE; }
+            { NOX_DEBUG_ENABLED |= NOX_DEBUG_ALL; }
+          else if (strcmp(token, "trace") == 0)
+            { NOX_DEBUG_ENABLED |= NOX_DEBUG_TRACE; }
           else if (strcmp(token, "verify") == 0)
-            { _NOX_DEBUG_ENABLED = DEBUG_VERIFY; }
+            { NOX_DEBUG_ENABLED |= NOX_DEBUG_VERIFY; }
           else if (strcmp(token, "info") == 0)
-            { _NOX_DEBUG_ENABLED = DEBUG_INFO; }
+            { NOX_DEBUG_ENABLED |= NOX_DEBUG_INFO; }
           else if (strcmp(token, "memory") == 0)
-            { _NOX_DEBUG_ENABLED = DEBUG_MEMORY; }
+            { NOX_DEBUG_ENABLED |= NOX_DEBUG_MEMORY; }
           else if (strcmp(token, "error") == 0)
-            { _NOX_DEBUG_ENABLED = DEBUG_ERROR; }
+            { NOX_DEBUG_ENABLED |= NOX_DEBUG_ERROR; }
+          else if (strcmp(token, "fatal") == 0)
+            { NOX_DEBUG_ENABLED |= NOX_DEBUG_FATAL; }
+          else if (strcmp(token, "draw") == 0)
+            { NOX_DEBUG_ENABLED |= NOX_DEBUG_DRAW; }
+          else if (strcmp(token, "none") == 0)
+            { NOX_DEBUG_ENABLED = NOX_DEBUG_NONE; }
 
           else if (strcmp(token, "help") == 0)
           {
             printf("Available commands to 'debug':\n");
             printf("  1. all: show all\n");
             printf("  2. none: silent debug\n");
-            printf("  3. verify: show only 'verify' messages\n");
-            printf("  4. info: show only 'info' messages\n");
-            printf("  5. memory: show only 'mem' messages\n");
-            printf("  6. error: show only 'error' messages\n");
-            printf("Can be combined like '-debug=info,verify''\n");
-            return 1;
+            printf("  3. trace: show only 'trace' messages\n");
+            printf("  4. verify: show only 'verify' messages\n");
+            printf("  5. info: show only 'info' messages\n");
+            printf("  6. memory: show only 'mem' messages\n");
+            printf("  7. error: show only 'error' messages\n");
+            printf("  8. fatal: show only fatal error messages\n");
+            printf("  9. draw: show only drawings\n");
+            printf("Can be combined like '-debug=info,verify'\n");
+            return NoxMain_cleanup_and_exit(1);
           }
           else {
             printf("'-debug=': invalid flag; type -debug=help to get available commands\n");
             
-            return 1;
+            return NoxMain_cleanup_and_exit(1);
           }
 
           token = strtok_r(NULL, ",", &saveptr);
         }
+
+        // 'none' is the only token that leaves the master switch off.
+        NOX_DEBUG = (NOX_DEBUG_ENABLED != NOX_DEBUG_NONE) ? 1 : 0;
       }
       else {
         filename = argv[i];
@@ -91,82 +170,127 @@ int main(int argc, char* argv[]) {
   }
 
   if (filename == NULL) {
-    fprintf(stderr, "Arquivo não especificado\n");
+    fprintf(stderr, "error: file not specified\n");
     
-    return 1;
+    return NoxMain_cleanup_and_exit(1);
   }
 
-  char* src = read_file(filename);
+  char* src = NoxFile_read(filename);
 
   if (src == NULL) {
-    fprintf(stderr, "Erro ao ler o arquivo.\n");
-    
-    return 1;
+    fprintf(stderr, "error: error while reading file\n");
+    return NoxMain_cleanup_and_exit(1);
   }
 
-  __NoxError_context context = {__NoxError_create_regarray()};
+  NoxObject_error_context context = {filename,NoxError_create_regarray()};
 
   if (context.registry == NULL)
-    { printf("Registry array alloc failed\n"); 
-      _NOX_FREE(src);
+    { NOX_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "MAIN",
+        "",
+        "error: failed to allocate the error record array\n"
+      );
+      NOX_MEM_FREE(src);
       
-      return 1; }
+      return NoxMain_cleanup_and_exit(1); }
 
-  __NoxLexer_pos lexer = {
+  NoxObject_lexer_position lexer = {
+    filename,
       src,
       1, 1,
       0,
-      &context
+      &context,
+      .diagnostic = (NOX_DIAGNOSTIC_MODE)
+      ? NOX_BOOL_TRUE
+      : NOX_BOOL_FALSE
   };
 
-  __NoxToken_array arr = {0};
+  NoxObject_token_array arr = {0};
 
   for (;;) {
-    __NoxToken__ t = __NoxLexer_next(&lexer);
+    NoxObject_token t = NoxLexer_next(&lexer);
 
-    if (!__NoxToken_array_push(&arr, t)) {
-      fprintf(stderr, "Erro ao alocar tokens.\n");
-      
-      return 1;
+    if (t.type == NOX_INVALID_TOKEN) {
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR,
+        "MAIN",
+        "",
+        "error: detected invalid token from lexer\n"
+      );
+      /* Ensure parser can see an EOF even when lexer reports an allocation/error token. */
+      if ((arr.count == 0 || arr.data[arr.count - 1].type != NOX_EOF_TOKEN) &&
+          !NOX_DIAGNOSTIC_MODE) {
+        NoxObject_token eof_t = {0};
+        eof_t.type = NOX_EOF_TOKEN;
+        eof_t.line = lexer.line;
+        eof_t.column = lexer.column;
+        eof_t.start = &lexer.source[lexer.pos];
+        eof_t.length = 0;
+        (void)NoxToken_array_push(&arr, eof_t);
+      }
+
+      if (!NOX_DIAGNOSTIC_MODE)
+        { break; }
     }
 
-    if (t._type == EOF_TOKEN) 
+    if (!NoxToken_array_push(&arr, t) && !NOX_DIAGNOSTIC_MODE) {
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_ERROR,
+        "MAIN",
+        "",
+        "error: cannot push token\n"
+      );
+      /* Record a fatal error so callers do not exit silently without diagnostics. */
+      NoxObject_error* push_err = NoxError_create(
+        filename,
+        NOX_ERROR_RUNTIME, NOX_ERROR,
+        "failed to push token into token array",
+        t.line, t.column, t.column + t.length, NULL
+      );
+      if (push_err != NULL) {
+        (void)NoxError_register(context.registry, push_err);
+        NoxError_free(push_err);
+      }
+      if (arr.count == 0 || arr.data[arr.count - 1].type != NOX_EOF_TOKEN) {
+        NoxObject_token eof_t = {0};
+        eof_t.type = NOX_EOF_TOKEN;
+        eof_t.line = t.line;
+        eof_t.column = t.column;
+        eof_t.start = t.start;
+        eof_t.length = 0;
+        (void)NoxToken_array_push(&arr, eof_t);
+      }
+      break;
+    }
+
+    if (t.type == NOX_EOF_TOKEN) 
       { break; }
   }
 
-  __NoxError_registration* err = 
-      __NoxError_get_first(context.registry);
+  if (context.registry->data->count > 0) {
+    NoxMain_show_errors(src, context.registry);
 
-  if (err != NULL) {
-    __NoxError_source* source =
-        __NoxError_create_source(src, err->error->line);
-
-    if (source == NULL)
-      { __NoxError_regarray_free(context.registry);
-        __NoxToken_array_free(&arr);
-        _NOX_FREE(src);
-        
-        return 1; }
-
-    __NoxError_render_line(err->error, source);
-    __NoxError_free_source(source);
-    __NoxError_regarray_free(context.registry);
-    __NoxToken_array_free(&arr);
-    
-    _NOX_FREE(src);
-    
-    return 1;
+    if (!NOX_DIAGNOSTIC_MODE) {
+      NoxError_regarray_free(context.registry);
+      NoxToken_array_free(&arr);
+      NOX_MEM_FREE(src);
+      return NoxMain_cleanup_and_exit(1); 
+    }
   }
 
-  parser_info parser = {
+  NoxObject_parser_info parser = {
+    .loop_depth = 0,
     .tokens = arr.data,
     .count = arr.count,
     .pos = 0,
-    .errors = &context
+    .errors = &context,
+    .diagnostic = (NOX_DIAGNOSTIC_MODE)
+      ? NOX_BOOL_TRUE
+      : NOX_BOOL_FALSE
   };
 
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
     "MAIN",
     "",
     "Total de tokens: %zu\n\n", arr.count
@@ -174,252 +298,321 @@ int main(int argc, char* argv[]) {
 
   for (size_t i = 0; i < arr.count; i++) {
     char token[128];
+    /* Clamp length to avoid negative/oversized %.*s width from size_t->int conversion. */
+    int tlen = (arr.data[i].length > (size_t)(sizeof(token) - 1))
+      ? (int)(sizeof(token) - 1)
+      : (int)arr.data[i].length;
+    if (tlen < 0) { tlen = 0; }
     snprintf(
       token, sizeof(token),
       "%.*s",
-      (int)arr.data[i].length, 
+      tlen, 
       arr.data[i].start
     );
-    _NOX_DEBUG_LOG(
-      DEBUG_INFO,
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO,
       "MAIN",
       "",
       "Token: %s | Texto: '%s' | Tamanho: %zu\n",
-      __NoxDebug_show_token(&arr.data[i]),
+      NoxDebug_show_token(&arr.data[i]),
       (token[0] == '\n' ? "\\n" : token),
       arr.data[i].length
     );
   }
 
-  __NoxAST_PROGRAM* pb = __NoxParser_parse_program(&parser);
+  NoxObject_AST_program* pb = NoxParser_parse_program(&parser);
   if (pb == NULL)
-    { _NOX_DEBUG_LOG(
-        DEBUG_ERROR,
+    { NOX_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
         "MAIN",
         "",
         "'pb' = null\n"
       );
-      err = __NoxError_get_first_fatal(context.registry);
-      if (err != NULL) {
-        __NoxError_source* source =
-            __NoxError_create_source(src, err->error->line);
-
-        if (source == NULL)
-          { __NoxError_regarray_free(context.registry);
-            __NoxToken_array_free(&arr);
-            _NOX_FREE(src);
-            
-            return 1; }
-
-        __NoxError_render_line(err->error, source);
-        __NoxError_free_source(source);
-        __NoxError_regarray_free(context.registry);
-        __NoxToken_array_free(&arr);
-        _NOX_FREE(src);
-        
-        return 1;
-      }
-
-      __NoxToken_array_free(&arr);
-      __NoxError_regarray_free(context.registry);
-      _NOX_FREE(src);
       
-      return 1; }
+      NoxMain_show_errors(src, context.registry);
 
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
+      NoxError_regarray_free(context.registry);
+      NoxToken_array_free(&arr);
+      NOX_MEM_FREE(src);
+      
+      return NoxMain_cleanup_and_exit(1);
+    }
+
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_INFO,
+    "MAIN", "",
+    "inicializando contexto do analisador semântico\n"
+  );
+
+  if (!NoxSemantic_context_init(
+    context.filename, context.registry
+  )) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "MAIN", "",
+      "falha na criação do contexto do analisador semântico\n"
+    );
+
+    NoxError_regarray_free(context.registry);
+    NoxToken_array_free(&arr);
+
+    NoxFile_free(src);
+    NoxParser_program_free(pb);
+    
+    return NoxMain_cleanup_and_exit(1);
+  }
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_INFO,
+    "MAIN", "",
+    "iniciando analisador semântico\n"
+  );
+  NoxObject_semantic_result sema_res =
+    NoxSemantic_analyze(pb);
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_VERIFY,
+    "MAIN", "",
+    "fatal = %s | resultado = %s\n",
+    sema_res.had_fatal ? "true" : "false",
+    sema_res.result ? "true" : "false"
+  );
+
+  if (sema_res.had_fatal) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "MAIN", "",
+      "fatal detectado\n"
+    );
+
+    NoxSemantic_context_destroy();
+
+    NoxError_regarray_free(context.registry);
+    NoxToken_array_free(&arr);
+
+    NoxFile_free(src);
+    NoxParser_program_free(pb);
+    
+    return NoxMain_cleanup_and_exit(1);
+  }
+  /*
+  Erro semântico "suave" (resultado falso): no modo normal
+  para aqui. Em --diag segue pro executor e o erro fica no
+  registry pra ser impresso no final junto com os demais.
+  */
+  if (!sema_res.result && !NOX_DIAGNOSTIC_MODE) {
+    NoxMain_show_errors(src, context.registry);
+
+    NoxSemantic_context_destroy();
+
+    NoxError_regarray_free(context.registry);
+    NoxToken_array_free(&arr);
+
+    NoxFile_free(src);
+    NoxParser_program_free(pb);
+
+    return NoxMain_cleanup_and_exit(1);
+  }
+
+  /* O executor não usa o contexto do analisador. */
+  NoxSemantic_context_destroy();
+
+
+  // Execution context mounting
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
     "MAIN",
     "",
-    "Criando HashTable de variáveis\n"
+    "Criando HashTable global (index 0)\n"
   );
   // Mounting execution items
-  __NoxVar_HashTable* hashtable =
-      __NoxVar_HashTable_create(4, 3, 10);
+
+  /*
+  Uma única chave de 128 bits para a VM inteira,
+  gerada ANTES de qualquer tabela: assim a tabela
+  global e as tabelas de escopo embaralham nomes
+  exatamente da mesma forma.
+  */
+  uint8_t unique_hashtable_key[16];
+  NoxHashTable_gen_seed(
+    unique_hashtable_key, &context
+  );
+
+  NoxObject_hash_table* hashtable =
+      NoxHashTable_create(
+        4, 3, 10, unique_hashtable_key
+      );
   if (hashtable == NULL) {
-    _NOX_DEBUG_LOG(
-      DEBUG_ERROR,
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
       "MAIN",
       "",
       "HashTable não pôde ser alocada\n"
     );
 
-    __NoxToken_array_free(&arr);
-    __NoxError_regarray_free(context.registry);
-    __NoxParser_program_free(pb);
-    __NoxFile_free(src);
+    NoxToken_array_free(&arr);
+    NoxError_regarray_free(context.registry);
+    NoxParser_program_free(pb);
+    NoxFile_free(src);
     
-    return 1;
+    return NoxMain_cleanup_and_exit(1);
   }
 
-  // Execution context mounting
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+    "MAIN",
+    "",
+    "Criando array de HashTables\n"
+  );
+
+  NoxObject_dynamic_array* scope_stack =
+    NoxScopeStack_create();
+
+  if (scope_stack == NULL) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "MAIN",
+      "",
+      "Escopo não pôde ser alocado\n"
+    );
+
+    NoxFile_free(src);
+
+    NoxToken_array_free(&arr);
+
+    NoxParser_program_free(pb);
+    NoxError_regarray_free(context.registry);
+
+    NoxHashTable_free(hashtable);
+    return NoxMain_cleanup_and_exit(1);
+  }
+
+  /*
+  Pool de tabelas vazias. O destructor libera as
+  tabelas que sobrarem no cleanup final; as que
+  forem reaproveitadas saem via detach (sem free).
+  */
+  NoxObject_dynamic_array* scope_pool =
+    NoxDynaArr_create(
+      sizeof(NoxObject_hash_table*),
+      NULL,
+      NoxScopeStack_destructor,
+      NULL
+    );
+
+  if (scope_pool == NULL) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_FATAL, "MAIN", "",
+      "Pool de escopos não pôde ser alocado\n"
+    );
+
+    NoxDynaArr_free(scope_stack);
+    NoxHashTable_free(hashtable);
+    NoxToken_array_free(&arr);
+    NoxError_regarray_free(context.registry);
+    NoxParser_program_free(pb);
+    NoxFile_free(src);
+    return NoxMain_cleanup_and_exit(1);
+  }
+
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
     "MAIN",
     "",
     "Montando contexto do Executor\n"
   );
-  __NoxExec_context exec_context;
+  NoxObject_exec_context exec_context;
   exec_context.program = pb;
+
   exec_context.index = 0;
-  // O executor consegue se reajustar quando c.node é NULL
+  // The executor can be reajusted automatically
+  // when 'node' is null
   exec_context.node = NULL;
-  exec_context.errors = &context;
+
+  exec_context.flow = NOX_FLOW_NONE;
+
+  exec_context.scope = scope_stack;
   exec_context.table = hashtable;
 
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
+  exec_context.errors = &context;
+  exec_context.diagnostic = (NOX_DIAGNOSTIC_MODE)
+    ? NOX_BOOL_TRUE
+    : NOX_BOOL_FALSE;
+
+  // A mesma chave já gerada antes da tabela global
+  memcpy(
+    exec_context.unique_hashtable_key,
+    unique_hashtable_key, 16
+  );
+
+  exec_context.scope_pool = scope_pool;
+
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+    "MAIN", "",
+    "Adicionando HashTable global na stack\n"
+  );
+  if (!NoxScopeStack_push(
+    &exec_context,
+    hashtable
+  )) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "MAIN",
+      "",
+      "HashTable global não pôde ser adicionada na stack\n"
+    );
+
+    NoxDynaArr_free(scope_stack);
+    NoxDynaArr_free(scope_pool);
+    NoxHashTable_free(hashtable);
+
+    NoxToken_array_free(&arr);
+    NoxError_regarray_free(context.registry);
+    NoxParser_program_free(pb);
+    NoxFile_free(src);
+    
+    return NoxMain_cleanup_and_exit(1);
+  }
+
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
     "MAIN",
     "",
     "Executando\n"
   );
-  if (!__NoxExec_process_all(&exec_context)) {
-    _NOX_DEBUG_LOG(
-      DEBUG_ERROR,
+  int exec_failed = 0;
+  if (!NoxExec_process_all(&exec_context)) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
       "MAIN",
       "",
       "A execução falhou\n"
     );
+    exec_failed = 1;
   }
 
-  if (exec_context.errors->registry->data->count != 0)
-  {
-    _NOX_DEBUG_LOG(
-      DEBUG_INFO,
-      "MAIN",
-      "",
-      "Erros encontrados; imprimindo\n"
-    );
+  int r =
+    NoxMain_show_errors(src, exec_context.errors->registry);
+  /* Propagate execution failure without inventing success when no error was rendered. */
+  if (exec_failed && r == 0) { r = 1; }
 
-    while (
-      exec_context.errors->registry->data->count > 0
-    ) {
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
-        "MAIN",
-        "",
-        "Contagem: %zu\n",
-        exec_context.errors->registry->data->count
-      );
-
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
-        "MAIN",
-        "",
-        "Obtendo último fatal"
-      );
-      __NoxError_registration* e = 
-        __NoxError_get_last_fatal(
-          exec_context.errors->registry
-        );
-
-      _NOX_DEBUG_LOG(
-        DEBUG_VERIFY,
-        "",
-        "",
-        ": %p\n",
-        (void*)e
-      );
-
-      if (e == NULL) {
-        _NOX_DEBUG_LOG(
-          DEBUG_INFO,
-          "MAIN",
-          "",
-          "Erro fatal é NULL: tentando coletar erros comuns\n"
-        );
-
-        e = __NoxError_get_last(exec_context.errors->registry);
-
-        if (e == NULL) {
-          _NOX_DEBUG_LOG(
-            DEBUG_INFO,
-            "MAIN",
-            "",
-            "Erro é NULL: finalizando\n"
-          );
-          break;
-        }
-      }
-
-      if (e != NULL && e->error != NULL) {
-        _NOX_DEBUG_LOG(
-          DEBUG_INFO,
-          "MAIN",
-          "",
-          "Criando source"
-        );
-        __NoxError_source* source =
-            __NoxError_create_source(src, e->error->line);
-
-        _NOX_DEBUG_LOG(
-          DEBUG_VERIFY,
-          "",
-          "",
-          ": %p\n",
-          (void*)source
-        );
-
-        if (source != NULL) {
-          __NoxError_render_line(e->error, source);
-          __NoxError_free_source(source);
-        }
-      }
-
-      _NOX_DEBUG_LOG(
-        DEBUG_INFO,
-        "MAIN",
-        "",
-        "Removendo erro"
-      );
-      if (!__NoxError_regarray_remove(
-        exec_context.errors->registry,
-        e
-      )) {
-        _NOX_DEBUG_LOG(
-          DEBUG_VERIFY,
-          "",
-          "",
-          ": [ERRO]\n"
-        );
-
-        __NoxError_free(e->error);
-        _NOX_FREE(e);
-        break;
-      }
-      else {
-        _NOX_DEBUG_LOG(
-          DEBUG_VERIFY,
-          "","",
-          ": [DONE]\n"
-        );
-      }
-    }
-
-    __NoxVar_HashTable_free(hashtable);
-    __NoxToken_array_free(&arr);
-    __NoxError_regarray_free(context.registry);
-    __NoxParser_program_free(pb);
-    __NoxFile_free(src);
-    
-    return 1;
-  }
-  _NOX_DEBUG_LOG(
-    DEBUG_INFO,
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
     "MAIN",
     "",
     "done.\n"
   );
 
-  __NoxParser_program_free(pb);
-  __NoxVar_HashTable_free(hashtable);
-  __NoxToken_array_free(&arr);
-  __NoxFile_free(src);
 
-  __NoxError_regarray_free(context.registry);
+  NoxFile_free(src);
+
+  NoxToken_array_free(&arr);
+
+  NoxParser_program_free(pb);
+
+  NoxDynaArr_free(scope_stack);
+  NoxDynaArr_free(scope_pool);
+
+  NoxError_regarray_free(context.registry);
 
   // Verifies the heap manually
-  __NoxMem_verify();
+  NoxMem_verify();
   // Destroys the memory context
-  _NOX_MEM_DESTROY();
-  return 0;
+  NOX_MEM_DESTROY();
+  return r;
 }
