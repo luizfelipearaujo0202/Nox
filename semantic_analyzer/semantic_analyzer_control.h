@@ -532,9 +532,17 @@ NoxSemantic_scope_declare
     char msg[128];
     snprintf(
       msg, sizeof(msg),
-      "redeclaration of variable '%.*s'",
+      "redeclaration of variable \"%.*s\"",
       (int)search.symbol->name_len,
       search.symbol->name_token->start
+    );
+
+    NOX_SEMANTIC_DEBUG_LOG(
+      NOX_DEBUG_INFO,
+      "NAME TOKEN > - Line: %zu | - Column start: %zu | - Column end: %zu\n",
+      name_token->line,
+      name_token->column,
+      name_token->column + name_token->length
     );
 
     NoxObject_error* e =
@@ -545,7 +553,7 @@ NoxSemantic_scope_declare
         msg,
         name_token->line,
         name_token->column,
-        name_token->column,
+        name_token->column + name_token->length,
         note
       );
 

@@ -1,4 +1,6 @@
+.gitignore
 build.sh
 nox
 teste.nox
 todo.md
+.clangd

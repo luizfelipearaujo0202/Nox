@@ -1,5 +1,1 @@
-z = "abc"
-
-if z == null {
-  erro = true
-}
+decl x|int|

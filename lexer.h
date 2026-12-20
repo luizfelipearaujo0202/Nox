@@ -226,7 +226,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
       t.length = 1;
       char msg[256];
       snprintf(msg, sizeof(msg),
-        "invalid token '%.*s'; did you mean 'not'?",
+        "invalid token \"%.*s\"; did you mean \"not\"?",
         (int)t.length, t.start
       );
 
@@ -325,7 +325,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
       t.length = 2;
       char msg[256];
       snprintf(msg, sizeof(msg),
-        "invalid token '%.*s'; did you mean 'or'?",
+        "invalid token \"%.*s\"; did you mean \"or\"?",
         (int)t.length, t.start
       );
 
@@ -379,7 +379,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     t.length = 2;
     char msg[256];
     snprintf(msg, sizeof(msg),
-      "invalid token '%.*s'; did you mean 'and'?",
+      "invalid token \"%.*s\"; did you mean \"and\"?",
       (int)t.length, t.start
     );
 
@@ -447,7 +447,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
         t.length = &p->source[p->pos] - t.start;
         char msg[256];
         snprintf(msg, sizeof(msg),
-          "multiple decimal points in numeric literal '%.*s'",
+          "multiple decimal points in numeric literal \"%.*s\"",
           (int)t.length, t.start
         );
 
@@ -720,7 +720,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
 
     char msg[64];
     snprintf(msg, sizeof(msg),
-      "invalid token '%.*s'",
+      "invalid token \"%.*s\"",
       (int)t.length,
       t.start
     );

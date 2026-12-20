@@ -94,10 +94,10 @@ static inline NoxObject_semantic_result
     NoxObject_token* t = node->data.token;
 
     // Verification of native types
-    if (strncmp(t->start, "bool", 4) == 0 ||
-        strncmp(t->start, "int", 3) == 0 ||
-        strncmp(t->start, "float", 5) == 0 ||
-        strncmp(t->start, "str", 3) == 0) 
+    if (NoxSemantic_token_equals(t, "bool") ||
+        NoxSemantic_token_equals(t, "int")  ||
+        NoxSemantic_token_equals(t, "float")||
+        NoxSemantic_token_equals(t, "str")) 
     {
       NoxSemantic_create_error(
         NOX_ERROR,
@@ -105,7 +105,7 @@ static inline NoxObject_semantic_result
         NULL,
         t->line, t->column, 
         t->column + t->length,
-        "cannot use typename '%.*s' in conditional expression", 
+        "cannot use typename \"%.*s\" in conditional expression", 
         (int)t->length, t->start
       );
 
@@ -134,7 +134,7 @@ static inline NoxObject_semantic_result
         NULL,
         t->line, t->column,
         t->column + t->length,
-        "use of undeclared identifier '%.*s'", 
+        "use of undefined identifier \"%.*s\"", 
         (int)t->length, t->start
       );
 
@@ -211,7 +211,7 @@ static inline NoxObject_semantic_result
     if (!find_res.found) {
       NOX_SEMANTIC_DEBUG_LOG(
         NOX_DEBUG_ERROR,
-        "use of undeclared identifier\n"
+        "use of undefined identifier\n"
       );
 
       if (!NoxSemantic_create_error(
@@ -221,7 +221,7 @@ static inline NoxObject_semantic_result
         node->data.token->column,
         node->data.token->column +
           node->data.token->length,
-        "use of undeclared identifier '%.*s'",
+        "use of undefined identifier \"%.*s\"",
         node->data.token->length,
         node->data.token->start
       )) {
@@ -257,7 +257,7 @@ static inline NoxObject_semantic_result
           node->data.token->column,
           node->data.token->column +
             node->data.token->length,
-          "'%.*s' cannot be converted to bool",
+          "\"%.*s\" cannot be converted to bool",
           node->data.token->length,
           node->data.token->start
         )) {

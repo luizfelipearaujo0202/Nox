@@ -1,15 +1,16 @@
 #define _GNU_SOURCE // permitir strtok_r
 // main.c
 
-#include "error/error_aux.h"
-#include "error/error_structures.h"
 
 #include <string.h>
 #include <stdio.h>
 
 #include "mem_logger.h"
 
+#include "error/error_structures.h"
 #include "error/error_registry.h"
+#include "error.h"
+
 #include "var/var_table.h"
 #include "var/var_scope.h"
 
@@ -22,12 +23,11 @@
 
 #include "file_ctrl.h"
 
-#include "parser/parser.h"
 #include "lexer.h"
+#include "parser.h"
 #include "semantic_analyzer.h"
 #include "executor.h"
 
-#include "error.h"
 #include "debug.h"
 
 unsigned int NOX_DEBUG_ENABLED = 0;
@@ -354,10 +354,11 @@ int main(int argc, char* argv[]) {
     );
 
     NoxError_regarray_free(context.registry);
-    NoxToken_array_free(&arr);
 
     NoxFile_free(src);
     NoxParser_program_free(pb);
+
+    NoxToken_array_free(&arr);
     
     return NoxMain_cleanup_and_exit(1);
   }
@@ -388,10 +389,11 @@ int main(int argc, char* argv[]) {
     NoxSemantic_context_destroy();
 
     NoxError_regarray_free(context.registry);
-    NoxToken_array_free(&arr);
 
     NoxFile_free(src);
     NoxParser_program_free(pb);
+
+    NoxToken_array_free(&arr);
     
     return NoxMain_cleanup_and_exit(1);
   }
@@ -406,10 +408,11 @@ int main(int argc, char* argv[]) {
     NoxSemantic_context_destroy();
 
     NoxError_regarray_free(context.registry);
-    NoxToken_array_free(&arr);
 
     NoxFile_free(src);
     NoxParser_program_free(pb);
+
+    NoxToken_array_free(&arr);
 
     return NoxMain_cleanup_and_exit(1);
   }
@@ -449,11 +452,13 @@ int main(int argc, char* argv[]) {
       "HashTable não pôde ser alocada\n"
     );
 
-    NoxToken_array_free(&arr);
     NoxError_regarray_free(context.registry);
+
     NoxParser_program_free(pb);
     NoxFile_free(src);
-    
+
+    NoxToken_array_free(&arr);
+
     return NoxMain_cleanup_and_exit(1);
   }
 
@@ -476,10 +481,10 @@ int main(int argc, char* argv[]) {
 
     NoxFile_free(src);
 
-    NoxToken_array_free(&arr);
-
     NoxParser_program_free(pb);
     NoxError_regarray_free(context.registry);
+
+    NoxToken_array_free(&arr);
 
     NoxHashTable_free(hashtable);
     return NoxMain_cleanup_and_exit(1);
@@ -504,12 +509,15 @@ int main(int argc, char* argv[]) {
       "Pool de escopos não pôde ser alocado\n"
     );
 
-    NoxDynaArr_free(scope_stack);
-    NoxHashTable_free(hashtable);
-    NoxToken_array_free(&arr);
-    NoxError_regarray_free(context.registry);
-    NoxParser_program_free(pb);
     NoxFile_free(src);
+
+    NoxParser_program_free(pb);
+    NoxError_regarray_free(context.registry);
+
+    NoxToken_array_free(&arr);
+
+    NoxHashTable_free(hashtable);
+    NoxDynaArr_free(scope_stack);
     return NoxMain_cleanup_and_exit(1);
   }
 
@@ -559,15 +567,16 @@ int main(int argc, char* argv[]) {
       "HashTable global não pôde ser adicionada na stack\n"
     );
 
-    NoxDynaArr_free(scope_stack);
-    NoxDynaArr_free(scope_pool);
-    NoxHashTable_free(hashtable);
+    NoxFile_free(src);
+
+    NoxParser_program_free(pb);
+    NoxError_regarray_free(context.registry);
 
     NoxToken_array_free(&arr);
-    NoxError_regarray_free(context.registry);
-    NoxParser_program_free(pb);
-    NoxFile_free(src);
-    
+
+    NoxHashTable_free(hashtable);
+    NoxDynaArr_free(scope_stack);
+    NoxDynaArr_free(scope_pool);
     return NoxMain_cleanup_and_exit(1);
   }
 
@@ -601,9 +610,9 @@ int main(int argc, char* argv[]) {
 
   NoxFile_free(src);
 
-  NoxToken_array_free(&arr);
-
   NoxParser_program_free(pb);
+
+  NoxToken_array_free(&arr);
 
   NoxDynaArr_free(scope_stack);
   NoxDynaArr_free(scope_pool);

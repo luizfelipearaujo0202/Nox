@@ -363,9 +363,24 @@ static inline void
         NoxDynaArr_free(n->data.while_statement.body);
       break;
 
-    case NOX_AST_LITERAL: break;
+    case NOX_AST_LITERAL: {
+      if (
+        n->data.token->literal_type == NOX_VALUE_NONE &&
+        n->data.token->start == NULL &&
+        n->data.token->column == 0 &&
+        n->data.token->length == 0 &&
+        n->data.token->line == 0
+      ) { NOX_MEM_FREE(n->data.token); }
+    } break;
 
-    case NOX_AST_IDENTIFIER: break;
+    case NOX_AST_IDENTIFIER: {
+      if (
+        n->data.token->start == NULL &&
+        n->data.token->column == 0 &&
+        n->data.token->length == 0 &&
+        n->data.token->line == 0
+      ) { NOX_MEM_FREE(n->data.token); }
+    } break;
 
     case NOX_AST_UNARY:
       NoxParser_ast_free(n->data.unary.operation);
@@ -742,6 +757,89 @@ static inline Nox_BooleanType
 
     return NOX_BOOL_FALSE;
   }
+
+/*
+- Função: NoxParser_token_label
+
+- Objetivo:
+Gerar um rótulo seguro para o token nas mensagens
+de erro. Nox_NEW_LINE e EOF não têm representação
+visível: imprimir o lexema deles quebra a mensagem.
+*/
+static inline const char*
+  NoxParser_token_label(
+    const NoxObject_token* t,
+    char* buf,
+    size_t size
+  ) {
+  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
+    "PARSER",
+    "token_label",
+    "type=%s | size=%zu\n",
+    NoxDebug_token_type_name(
+      (t != NULL) ? t->type : NOX_EOF_TOKEN
+    ),
+    size
+  );
+  if (t == NULL || buf == NULL || size == 0)
+    { return "unknown token"; }
+
+  if (t->type == NOX_NEW_LINE)
+    { snprintf(buf, size, "end of line"); }
+  else if (t->type == NOX_EOF_TOKEN)
+    { snprintf(buf, size, "end of file"); }
+  else
+    { snprintf(buf, size, "\"%.*s\"", (int)t->length, t->start); }
+
+  return buf;
+}
+
+/*
+- Função: NoxParser_skip_unclosed_block
+
+- Objetivo:
+Depois de registrar 'expected }', descarta o resto do
+bloco órfão (else { ... }) até o '}' que sobrou.
+Sem isso o diag reclama desse '}' como token solto.
+*/
+static inline void
+  NoxParser_skip_unclosed_block(NoxObject_parser_info* p) {
+  if (!NoxParser_is_info_valid(p))
+    { return; }
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "PARSER",
+    "skip_unclosed_block",
+    "iniciado"
+  );
+
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+    "PARSER",
+    "skip_unclosed_block",
+    " | pos=%zu",
+    p->pos
+  );
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_TRACE | NOX_DEBUG_INFO,
+    "", "",
+    "\n"
+  );
+
+  while (
+    !NoxParser_match(p, NOX_RBRACE, 0) &&
+    !NoxParser_match(p, NOX_EOF_TOKEN, 0)
+  ) { NoxParser_advance(p, 0); }
+
+  if (NoxParser_match(p, NOX_RBRACE, 0))
+    { NoxParser_advance(p, 0); }
+
+  /*
+  Para no Nox_NEW_LINE de propósito: o sync do parse_program
+  reconhece ele e não engole a próxima instrução.
+  */
+}
 // =======================
 
 

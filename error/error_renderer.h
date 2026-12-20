@@ -104,6 +104,8 @@ static inline Nox_BooleanType
         line_src[start] == ' ' ||
         line_src[start] == '\t'
       ) { start++; }
+
+      start += 1;
     }
 
     if (e->column_end == 0) {

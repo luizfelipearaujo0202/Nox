@@ -1,8 +1,11 @@
 #pragma once
 
 #include "parser_aux.h"
+
 #include "../structures/structures.h"
 #include "../structures/ast_structures.h"
+
+#include "../globals.h"
 
 static inline NoxObject_AST_node*
   NoxParser_parse_expression(NoxObject_parser_info* p);
@@ -11,7 +14,7 @@ static inline void
   NoxParser_skip_unclosed_block(NoxObject_parser_info* p);
 
 static inline NoxObject_AST_node*
-  NoxParser_parse_statement(NoxObject_parser_info* p);
+  NoxParser_parse_assignment(NoxObject_parser_info* p);
 
 /*
 =========================
@@ -407,7 +410,7 @@ static inline NoxObject_AST_node*
         not_token->line,
         not_token->column,
         not_token->column + not_token->length,
-        "expected expression after 'not'"
+        "expected expression after \"not\""
       )
     );
     return NULL;
@@ -498,7 +501,7 @@ static inline NoxObject_AST_node*
           not_token->line,
           not_token->column,
           not_token->column + not_token->length,
-          "expression is redundant; did you mean '%s'?",
+          "expression is redundant; did you mean \"%s\"?",
           operators[index ^ 1]
         )
       );
@@ -1320,7 +1323,7 @@ static inline NoxObject_AST_node*
         t->line,
         t->column,
         t->column + t->length,
-        "'%s' outside loop",
+        "\"%s\" outside loop",
         t->type == NOX_BREAK ? "break" : "continue"
       )
     );
@@ -1427,7 +1430,7 @@ static inline NoxObject_dynamic_array*
   );
 
   // Blocos são iniciados por '{'
-  if (!NoxParser_expect(p, NOX_LBRACE, "expected '{'"))
+  if (!NoxParser_expect(p, NOX_LBRACE, "expected \"{\""))
   { return NULL; }
 
   const NoxObject_token* opened_brace =
@@ -1526,7 +1529,7 @@ static inline NoxObject_dynamic_array*
           t->line,
           t->column,
           t->column + t->length,
-          "expected '}'"
+          "expected \"}\""
         )
       );
 
@@ -1605,7 +1608,7 @@ static inline NoxObject_dynamic_array*
           t->line,
           t->column,
           t->column + t->length,
-          "expected '}'"
+          "expected \"}\""
         )
       );
       NoxDynaArr_free(arr);
@@ -1627,7 +1630,7 @@ static inline NoxObject_dynamic_array*
         "parse_block",
         "iniciando 'parse_statement'\n"
       );
-      stmt = NoxParser_parse_statement(p); 
+      stmt = NoxParser_parse_assignment(p); 
     }
 
     else if (NoxParser_match(p, NOX_LITERAL, 0))
@@ -1883,7 +1886,7 @@ static inline NoxObject_AST_node*
         start->line,
         start->column,
         start->column + start->length,
-        "expected expression after 'if'"
+        "expected expression after \"if\""
       )
     );
 
@@ -2180,7 +2183,7 @@ static inline NoxObject_AST_node*
         while_token->line,
         while_token->column,
         while_token->column + while_token->length,
-        "expected expression after 'while'"
+        "expected expression after \"while\""
       )
     );
     return NULL;

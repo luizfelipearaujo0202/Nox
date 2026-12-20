@@ -175,7 +175,7 @@ static inline const char*
     case NOX_CALC_A_NOT_NUMBER:       return "CALC_A_NOT_NUMBER";
     case NOX_CALC_B_NOT_NUMBER:       return "CALC_B_NOT_NUMBER";
     case NOX_CALC_DIVISION_BY_ZERO:   return "CALC_DIVISION_BY_ZERO";
-    default:                      return "UNKNOWN_CALC_STATUS";
+    default: return "UNKNOWN_CALC_STATUS";
   }
 }
 
@@ -209,7 +209,7 @@ NoxDebug_value_type_name(Nox_ValueType type) {
     case NOX_NULL_VALUE:   return "NULL";
     case NOX_INT_VALUE:    return "INT";
     case NOX_FLOAT_VALUE:  return "FLOAT";
-    case NOX_STRING_VALUE: return "STRING";
+    case NOX_STRING_VALUE: return "STR";
     case NOX_BOOL_VALUE:   return "BOOL";
     case NOX_INVALID_VALUE:return "INVALID";
     default:           return "UNKNOWN";
@@ -223,7 +223,7 @@ NoxDebug_value_type_name_lower(Nox_ValueType type) {
     case NOX_NULL_VALUE:   return "null";
     case NOX_INT_VALUE:    return "int";
     case NOX_FLOAT_VALUE:  return "float";
-    case NOX_STRING_VALUE: return "string";
+    case NOX_STRING_VALUE: return "str";
     case NOX_BOOL_VALUE:   return "bool";
     case NOX_INVALID_VALUE:return "invalid";
     default:           return "unknown";
@@ -284,7 +284,7 @@ NoxDebug_literal_type_name(Nox_TokenLiteralType type) {
     case NOX_VALUE_NONE:          return "NONE";
     case NOX_VALUE_INT_LITERAL:   return "INT";
     case NOX_VALUE_FLOAT_LITERAL: return "FLOAT";
-    case NOX_VALUE_STRING_LITERAL:return "STRING";
+    case NOX_VALUE_STRING_LITERAL:return "STR";
     case NOX_VALUE_TRUE:          return "TRUE";
     case NOX_VALUE_FALSE:         return "FALSE";
     case NOX_VALUE_NULL_LITERAL:  return "NULL";
@@ -298,7 +298,7 @@ NoxDebug_literal_type_name_lower(Nox_TokenLiteralType type) {
     case NOX_VALUE_NONE:          return "none";
     case NOX_VALUE_INT_LITERAL:   return "int";
     case NOX_VALUE_FLOAT_LITERAL: return "float";
-    case NOX_VALUE_STRING_LITERAL:return "string";
+    case NOX_VALUE_STRING_LITERAL:return "str";
     case NOX_VALUE_TRUE:          return "true";
     case NOX_VALUE_FALSE:         return "false";
     case NOX_VALUE_NULL_LITERAL:  return "null";
