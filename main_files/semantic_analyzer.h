@@ -1,20 +1,20 @@
 #pragma once
 
-#include "dynamic_array.h"
-#include "debug.h"
-#include "globals.h"
+#include "../aux_files/debug.h"
+#include "../aux_files/dynamic_array.h"
+#include "../aux_files/globals.h"
 
-#include "error/error_structures.h"
+#include "../error/error_structures.h"
 
-#include "structures/ast_structures.h"
-#include "structures/semantic_structures.h"
-#include "structures/structures.h"
+#include "../structures/ast_structures.h"
+#include "../structures/structures.h"
+#include "../structures/semantic_structures.h"
 
-#include "semantic_analyzer/semantic_analyzer_aux.h"
-#include "semantic_analyzer/semantic_analyzer_control.h"
-#include "semantic_analyzer/semantic_analyzer_eval.h"
+#include "../semantic_analyzer/semantic_analyzer_aux.h"
+#include "../semantic_analyzer/semantic_analyzer_control.h"
+#include "../semantic_analyzer/semantic_analyzer_eval.h"
 
-#include "var/var.h"
+#include "../var/var.h"
 
 #include <stddef.h>
 #include <stdlib.h>

@@ -4,7 +4,8 @@
 #include "../structures/ast_structures.h"
 #include "../error/error_registry.h"
 #include "../error.h"
-#include "../debug.h"
+
+#include "../aux_files/debug.h"
 
 #include <stdarg.h>
 

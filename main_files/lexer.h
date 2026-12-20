@@ -1,7 +1,7 @@
 #pragma once
 
-#include "structures/structures.h"
-#include "error/error_registry.h"
+#include "../structures/structures.h"
+#include "../error/error_registry.h"
 
 #include <ctype.h>
 #include <stddef.h>

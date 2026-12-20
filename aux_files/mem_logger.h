@@ -7,14 +7,14 @@
  * melhorar a segurança do logger.
  */
 
-#include "globals.h"
+#include "../aux_files/globals.h"
 
 #ifndef NOX_MEM_LOGGER_INTERNAL
 #  define NOX_MEM_LOGGER_INTERNAL 1
 #endif
 
 #include <stdlib.h>             /* malloc / free */
-#include "structures/structures.h" /* NoxObject_memory_record   */
+#include "../structures/structures.h" /* NoxObject_memory_record   */
 #include "dynamic_array.h"
 #include <pthread.h>               /* mutex */
 #include <limits.h>                /* INT_MAX */

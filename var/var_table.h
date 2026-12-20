@@ -3,7 +3,7 @@
 
 #include "var.h"
 #include "../structures/structures.h"
-#include "../mem_logger.h"
+#include "../aux_files/mem_logger.h"
 
 #include <string.h>
 #include <stdint.h>

@@ -5,7 +5,7 @@
 #include "../structures/structures.h"
 #include "../structures/ast_structures.h"
 
-#include "../globals.h"
+#include "../aux_files/globals.h"
 
 static inline NoxObject_AST_node*
   NoxParser_parse_expression(NoxObject_parser_info* p);

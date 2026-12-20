@@ -8,7 +8,7 @@
 
 #include "semantic_analyzer_control.h"
 
-#include "../globals.h"
+#include "../aux_files/globals.h"
 
 /* -- Self evaluation ------------------------------- */
 static inline Nox_BooleanType

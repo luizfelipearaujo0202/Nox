@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../structures/structures.h"
-#include "../dynamic_array.h"
+#include "../aux_files/dynamic_array.h"
 #include <stdlib.h>
 
   

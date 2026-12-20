@@ -1,7 +1,7 @@
 #pragma once
 // token_array.h
 
-#include "structures/structures.h"
+#include "../structures/structures.h"
 #include "mem_logger.h"
 
 #include <stdint.h>

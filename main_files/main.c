@@ -5,37 +5,37 @@
 #include <string.h>
 #include <stdio.h>
 
-#include "mem_logger.h"
+#include "../aux_files/mem_logger.h"
 
-#include "error/error_structures.h"
-#include "error/error_registry.h"
+#include "../error/error_structures.h"
+#include "../error/error_registry.h"
 #include "error.h"
 
-#include "var/var_table.h"
-#include "var/var_scope.h"
+#include "../var/var_table.h"
+#include "../var/var_scope.h"
 
-#include "structures/exec_structures.h"
-#include "structures/ast_structures.h"
-#include "structures/structures.h"
+#include "../structures/exec_structures.h"
+#include "../structures/ast_structures.h"
+#include "../structures/structures.h"
 
-#include "token_array.h"
-#include "dynamic_array.h"
+#include "../aux_files/token_array.h"
+#include "../aux_files/dynamic_array.h"
 
-#include "file_ctrl.h"
+#include "../aux_files/file_ctrl.h"
+
+#include "../aux_files/debug.h"
 
 #include "lexer.h"
 #include "parser.h"
 #include "semantic_analyzer.h"
 #include "executor.h"
 
-#include "debug.h"
-
 unsigned int NOX_DEBUG_ENABLED = 0;
 // Master switch decided by main: -debug=... != none turns logging on.
 unsigned int NOX_DEBUG = 0;
 unsigned int NOX_DIAGNOSTIC_MODE = 0;
 
-#include "globals.h"
+#include "../aux_files/globals.h"
 
 // Helper to show errors
 int NoxMain_show_errors(

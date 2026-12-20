@@ -2,20 +2,20 @@
 
 // parser.h
 
-#include "parser/parser_aux.h"
-#include "parser/parser_cond.h"
-#include "parser/parser_expr.h"
-#include "parser/parser_assign.h"
+#include "../parser/parser_aux.h"
+#include "../parser/parser_cond.h"
+#include "../parser/parser_expr.h"
+#include "../parser/parser_assign.h"
 
-#include "structures/ast_structures.h"
-#include "structures/structures.h"
+#include "../structures/ast_structures.h"
+#include "../structures/structures.h"
 
-#include "error/error_registry.h"
+#include "../error/error_registry.h"
 #include "error.h"
 
-#include "debug.h"
-#include "globals.h"
-#include "var/var.h"
+#include "../aux_files/debug.h"
+#include "../aux_files/globals.h"
+#include "../var/var.h"
 
 #include <stddef.h>
 #include <stdio.h>

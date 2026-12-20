@@ -1,20 +1,19 @@
 #pragma once
 
-#include "../debug.h"
-
 #include "../error.h"
 #include "../error/error_aux.h"
 #include "../error/error_registry.h"
 #include "../error/error_structures.h"
 
-#include "../globals.h"
 #include "../var/var.h"
 
 #include "../structures/ast_structures.h"
 #include "../structures/exec_structures.h"
 #include "../structures/structures.h"
 
-#include "../dynamic_array.h"
+#include "../aux_files/debug.h"
+#include "../aux_files/globals.h"
+#include "../aux_files/dynamic_array.h"
 #include "../var/var_scope.h"
 
 #include <stdlib.h>

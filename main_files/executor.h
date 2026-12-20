@@ -1,33 +1,32 @@
 #pragma once
 
-#include "debug.h"
+#include "../aux_files/debug.h"
 
 #include "error.h"
-#include "error/error_aux.h"
-#include "error/error_registry.h"
-#include "error/error_structures.h"
+#include "../error/error_aux.h"
+#include "../error/error_registry.h"
+#include "../error/error_structures.h"
 
-#include "globals.h"
-#include "var/var.h"
-#include "var/var_table.h"
+#include "../aux_files/globals.h"
+#include "../aux_files/dynamic_array.h"
+#include "../aux_files/mem_logger.h"
 
-#include "structures/ast_structures.h"
-#include "structures/exec_structures.h"
-#include "structures/structures.h"
+#include "../var/var.h"
+#include "../var/var_table.h"
+#include "../var/var_scope.h"
 
-#include "dynamic_array.h"
-#include "var/var_scope.h"
-
-#include "mem_logger.h"
+#include "../structures/ast_structures.h"
+#include "../structures/exec_structures.h"
+#include "../structures/structures.h"
 
 #include <math.h>
 #include <errno.h>
 #include <string.h>
 #include <stdarg.h>
 
-#include "executor/executor_aux.h"
-#include "executor/executor_calc.h"
-#include "executor/executor_vars.h"
+#include "../executor/executor_aux.h"
+#include "../executor/executor_calc.h"
+#include "../executor/executor_vars.h"
 
 
 static inline Nox_BooleanType

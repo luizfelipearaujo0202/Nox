@@ -3,7 +3,7 @@
 #include "../var/var_table.h"
 #include "structures.h"
 #include "ast_structures.h"
-#include "../dynamic_array.h"
+#include "../aux_files/dynamic_array.h"
 
 typedef enum {
 NOX_CALC_OK,

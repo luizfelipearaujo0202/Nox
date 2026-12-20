@@ -8,8 +8,8 @@
 
 #include "semantic_analyzer_aux.h"
 
-#include "../debug.h"
-#include "../globals.h"
+#include "../aux_files/debug.h"
+#include "../aux_files/globals.h"
 
 /*==========================================
 =========== EVALUATION FUNCTIONS ===========

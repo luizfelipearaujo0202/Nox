@@ -2,11 +2,11 @@
 
 // error.h
 
-#include "error/error_structures.h"
-#include "structures/structures.h"
-#include "error/error_aux.h"
-#include "error/error_renderer.h"
-#include "mem_logger.h"
+#include "../error/error_structures.h"
+#include "../structures/structures.h"
+#include "../error/error_aux.h"
+#include "../error/error_renderer.h"
+#include "../aux_files/mem_logger.h"
 #include <stdio.h>
 #include <string.h>
 

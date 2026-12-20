@@ -3,11 +3,11 @@
 #include "../structures/structures.h"
 #include "error_structures.h"
 
-#include "../error.h"
+#include "../main_files/error.h"
 #include "error_aux.h"
 
-#include "../dynamic_array.h"
-#include "../mem_logger.h"
+#include "../aux_files/dynamic_array.h"
+#include "../aux_files/mem_logger.h"
 
 #include <stdint.h>
 #include <string.h>

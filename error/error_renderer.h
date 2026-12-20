@@ -5,12 +5,13 @@
 #include <ctype.h>
 #include <stdio.h>
 
-#include "../globals.h"
+#include "../aux_files/globals.h"
+#include "../aux_files/mem_logger.h"
+
+#include "../structures/structures.h"
 
 #include "error_aux.h"
-#include "../structures/structures.h"
 #include "error_structures.h"
-#include "../mem_logger.h"
 
 
 static inline Nox_BooleanType

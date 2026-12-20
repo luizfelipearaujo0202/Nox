@@ -2,7 +2,7 @@
 
 // globals.h
 
-#include "structures/structures.h"
+#include "../structures/structures.h"
 
 /*
 ====================

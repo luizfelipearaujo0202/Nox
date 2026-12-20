@@ -5,7 +5,7 @@
 #endif
 
 #include "globals.h"
-#include "structures/structures.h"
+#include "../structures/structures.h"
 #include <string.h>
 #include <stdint.h>
 #include <stddef.h>

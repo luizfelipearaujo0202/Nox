@@ -5,7 +5,7 @@
 #include "../structures/structures.h"
 #include "../structures/ast_structures.h"
 
-#include "../globals.h"
+#include "../aux_files/globals.h"
 
 /*
 - Função: NoxParser_parse_factor

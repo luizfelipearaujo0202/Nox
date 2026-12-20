@@ -2,10 +2,10 @@
 
 // debug.h
 
-#include "structures/ast_structures.h"
-#include "structures/exec_structures.h"
-#include "structures/semantic_structures.h"
-#include "structures/structures.h"
+#include "../structures/ast_structures.h"
+#include "../structures/exec_structures.h"
+#include "../structures/semantic_structures.h"
+#include "../structures/structures.h"
 
 #include <stdio.h>
 #include <stddef.h>
