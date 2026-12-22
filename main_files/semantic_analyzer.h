@@ -1001,6 +1001,11 @@ static inline NoxObject_semantic_visit_result
 static inline NoxObject_semantic_visit_result
   NoxSemantic_analyze_assignment
   (const NoxObject_AST_node* node) {
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "started\n"
+  );
+
   NoxObject_semantic_visit_result res;
 
   memset(
@@ -1008,6 +1013,8 @@ static inline NoxObject_semantic_visit_result
     0,
     sizeof(res)
   );
+
+  res.type = NOX_AST_ASSIGNMENT;
 
   memset(
     &res.data.assignment,
@@ -1028,22 +1035,51 @@ static inline NoxObject_semantic_visit_result
   ) {
     NOX_SEMANTIC_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "assignment com LHS/RHS inválido\n"
+      "assignment with invalid LHS/RHS\n"
     );
 
     res.eval.had_fatal = NOX_BOOL_TRUE;
     return res;
   }
 
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_INFO,
+    "RHS type: %s | LHS type: %s\n",
+    NoxDebug_show_ast_type(ident),
+    NoxDebug_show_ast_type(value)
+  );
+
   /* LHS não é "uso": não dispara undeclared.
   Resolve só pra saber se já existe e qual o tipo. */
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "resolving identifier\n"
+  );
   NoxObject_semantic_search_result search =
     NoxSemantic_scope_resolve(ident->data.token);
+
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_INFO,
+    "found=%s | fatal=%s",
+    search.found ? "true" : "false",
+    search.had_fatal ? "true" : "false"
+  );
+
+  if (search.found) {
+    NOX_SEMANTIC_DEBUG_LOG(
+      NOX_DEBUG_INFO,
+      " | identifier=%.*s | decl_t=%s | expl_t=%s",
+      (int)search.symbol->name_token->length,
+      search.symbol->name_token->start,
+      NoxDebug_value_type_name_lower(search.symbol->declared_type),
+      search.symbol->explicit_type ? "true" : "false"
+    );
+  }
 
   if (search.had_fatal) {
     NOX_SEMANTIC_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "fatal detectado em 'scope_resolve' no LHS\n"
+      "detected fatal in 'scope_resolve' at LHS\n"
     );
 
     res.eval.had_fatal = NOX_BOOL_TRUE;
@@ -1064,12 +1100,20 @@ static inline NoxObject_semantic_visit_result
   NoxObject_semantic_visit_result value_eval =
     NoxSemantic_visit(value);
 
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_INFO,
+    "value evaluation: result=%s | fatal=%s | type=%s\n",
+    value_eval.eval.result ? "true" : "false",
+    value_eval.eval.had_fatal ? "true" : "false",
+    NoxDebug_ast_type_name(value_eval.type)
+  );
+
   res.data.assignment.value = value_eval.eval;
 
   if (value_eval.eval.had_fatal) {
     NOX_SEMANTIC_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "fatal detectado em assignment.value\n"
+      "detected fatal in assignment.value\n"
     );
 
     res.eval.had_fatal = NOX_BOOL_TRUE;
@@ -1082,6 +1126,13 @@ static inline NoxObject_semantic_visit_result
   if (value_type == NOX_NONE_VALUE ||
       value_type == NOX_INVALID_VALUE) {
     value_type = NoxSemantic_get_type(value);
+
+    NOX_SEMANTIC_DEBUG_LOG(
+      NOX_DEBUG_INFO,
+      "value_type: %s -> %s (fallback)\n",
+      NoxDebug_value_type_name(value_eval.type_inferred),
+      NoxDebug_value_type_name(value_type)
+    );
   }
 
   /*
@@ -1100,6 +1151,26 @@ static inline NoxObject_semantic_visit_result
     : (search.found
       ? search.symbol->declared_type
       : NOX_NONE_VALUE);
+
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_INFO,
+    "target_is_fixed=%s | target_type=%s\n",
+    target_is_fixed ? "true" : "false",
+    NoxDebug_value_type_name_lower(target_type)
+  );
+
+  if (target_is_fixed) {
+    NOX_SEMANTIC_DEBUG_LOG(
+      NOX_DEBUG_INFO,
+      "type check: %s -> %s | compatible=%s\n",
+      NoxDebug_value_type_name(value_type),
+      NoxDebug_value_type_name(target_type),
+      value_type != NOX_INVALID_VALUE &&
+      value_type != NOX_NONE_VALUE &&
+      value_type != target_type
+      ? "false" : "true"
+    );
+  }
 
   if (
     target_is_fixed &&
@@ -1140,7 +1211,7 @@ static inline NoxObject_semantic_visit_result
     )) {
       NOX_SEMANTIC_DEBUG_LOG(
         NOX_DEBUG_ERROR,
-        "falha ao criar erro de mismatch de tipo\n"
+        "failure while creating type mismatch error\n"
       );
     }
 
@@ -1153,6 +1224,14 @@ static inline NoxObject_semantic_visit_result
     ? node->data.assignment.type
     : value_type;
 
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "declaring identifier \"%.*s\" | decl_type=%s\n",
+    (int)ident->data.token->length,
+    ident->data.token->start,
+    NoxDebug_value_type_name_lower(decl_type)
+  );
+
   NoxObject_semantic_declaration_result decl =
     NoxSemantic_scope_declare(
       ident->data.token,
@@ -1161,10 +1240,17 @@ static inline NoxObject_semantic_visit_result
       node->data.assignment.explicit_type
     );
 
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_INFO,
+    "decl res: "
+  );
+
+  
+
   if (decl.had_fatal) {
     NOX_SEMANTIC_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "fatal detectado em 'scope_declare'\n"
+      "detected fatal in 'scope_declare'\n"
     );
 
     res.eval.had_fatal = NOX_BOOL_TRUE;
@@ -1868,6 +1954,13 @@ static inline NoxObject_semantic_visit_result
     // ----------------BREAK / CONTINUE----------------
     case NOX_AST_CONTINUE: // fall-through
     case NOX_AST_BREAK: {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "analisando %s\n",
+        node->type == NOX_AST_CONTINUE
+        ? "CONTINUE" : "BREAK"
+      );
+
       if (node->data.token == NULL ||
           node->data.token->start == NULL) {
         NOX_SEMANTIC_DEBUG_LOG(
@@ -1887,36 +1980,76 @@ static inline NoxObject_semantic_visit_result
     }
 
     // ------------------LITERAL-----------------
-    case NOX_AST_LITERAL: 
-    { return NoxSemantic_analyze_literal(node); }
+    case NOX_AST_LITERAL: { 
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "iniciando analyze_literal\n"
+      );
+      return NoxSemantic_analyze_literal(node);
+    }
 
     // ----------------IDENTIFIER----------------
-    case NOX_AST_IDENTIFIER: 
-    { return NoxSemantic_analyze_identifier(node); }
+    case NOX_AST_IDENTIFIER: { 
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "iniciando analyze_identifier\n"
+      );
+      return NoxSemantic_analyze_identifier(node);
+    }
 
     // -----------------BINARY-----------------
-    case NOX_AST_BINARY: 
-    { return NoxSemantic_analyze_binary(node); }
+    case NOX_AST_BINARY: {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "iniciando analyze_binary\n"
+      );
+      return NoxSemantic_analyze_binary(node);
+    }
 
     // -----------------UNARY-----------------
-    case NOX_AST_UNARY:
-    { return NoxSemantic_analyze_unary(node); }
+    case NOX_AST_UNARY: {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "iniciando analyze_unary\n"
+      );
+      return NoxSemantic_analyze_unary(node);
+    }
 
     // ---------------ASSIGNMENT---------------
-    case NOX_AST_ASSIGNMENT: 
-    { return NoxSemantic_analyze_assignment(node); }
+    case NOX_AST_ASSIGNMENT: {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "iniciando analyze_assignment\n"
+      );
+      return NoxSemantic_analyze_assignment(node);
+    }
 
     // -----------------BLOCK-----------------
-    case NOX_AST_BLOCK: 
-    { return NoxSemantic_analyze_block(node); }
+    case NOX_AST_BLOCK: {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "iniciando analyze_block\n"
+      );
+      return NoxSemantic_analyze_block(node);
+    }
 
     // -------------------IF-------------------
-    case NOX_AST_IF:
-    { return NoxSemantic_analyze_if_statement(node); }
+    case NOX_AST_IF: {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "iniciando analyze_if_statement\n"
+      );
+      return NoxSemantic_analyze_if_statement(node);
+    }
 
     // -----------------WHILE-----------------
-    case NOX_AST_WHILE:
-    { return NoxSemantic_analyze_while_statement(node); }
+    case NOX_AST_WHILE: {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "iniciando analyze_while_statement\n"
+      );
+      return NoxSemantic_analyze_while_statement(node);
+    }
   }
 
   NOX_SEMANTIC_DEBUG_LOG(

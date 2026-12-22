@@ -28,6 +28,8 @@
 #include "lexer.h"
 #include "parser.h"
 #include "semantic_analyzer.h"
+#include "bc_compiler.h"
+
 #include "executor.h"
 
 unsigned int NOX_DEBUG_ENABLED = 0;
@@ -87,6 +89,7 @@ int NoxMain_show_errors(
 
 /* Limpeza central: evita esquecer NOX_MEM_DESTROY() nos retornos iniciais. */
 static inline int NoxMain_cleanup_and_exit(int code) {
+  NoxBCCompiler_context_destroy();
   NOX_MEM_DESTROY();
   return code;
 }
@@ -420,6 +423,43 @@ int main(int argc, char* argv[]) {
   /* O executor não usa o contexto do analisador. */
   NoxSemantic_context_destroy();
 
+  /* Inicialização do contexto do compilador */
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
+    "MAIN",
+    "",
+    "Iniciando contexto do compilador\n"
+  );
+  NoxBCCompiler_context_init();
+
+  NoxObject_AST_node* node = *(NoxObject_AST_node**)NoxDynaArr_get(pb->statements, 0);
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_VERIFY,
+    "MAIN", "",
+    "node type = %s\n",
+    NoxDebug_show_ast_type(node)
+  );
+
+  if (!NoxBCCompiler_compile_literal(node))
+  {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "MAIN",
+      "",
+      "falha na compilação de literal\n"
+    );
+  }
+
+  NoxDebug_show_bytecode(NOX_BC_CTX);
+
+  NoxError_regarray_free(context.registry);
+
+  NoxParser_program_free(pb);
+  NoxFile_free(src);
+
+  NoxToken_array_free(&arr);
+
+  return NoxMain_cleanup_and_exit(1);
 
   // Execution context mounting
   NOX_DEBUG_LOG(NOX_DEBUG_INFO,
@@ -621,7 +661,5 @@ int main(int argc, char* argv[]) {
 
   // Verifies the heap manually
   NoxMem_verify();
-  // Destroys the memory context
-  NOX_MEM_DESTROY();
-  return r;
+  return NoxMain_cleanup_and_exit(r);
 }

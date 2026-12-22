@@ -361,6 +361,6 @@ NoxMem_verify(void) {
 /* ----------------------------------------------------------------------
  *  Uso típico (exemplo no main.c):
  *      NoxMem_init();
- *      atexit(NoxMem_verify);   // imprime heap restante antes de sair
- *      atexit(NoxMem_destroy);  // limpa a estrutura interna
+ *      NoxMem_verify();   // imprime heap restante antes de sair
+ *      NoxMem_destroy();  // limpa a estrutura interna
  * ---------------------------------------------------------------------- */

@@ -126,8 +126,9 @@ static inline NoxObject_AST_node*
     NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
       "PARSER",
       "parse_primary",
-      "token atual: %d | pos: %zu\n",
-      current->type, p->pos
+      "token atual: %s | pos: %zu\n",
+      NoxDebug_show_token(current), 
+      p->pos
     );
 
     if (current->type == NOX_LITERAL) {
@@ -318,8 +319,8 @@ static inline NoxObject_AST_node*
         NoxObject_token* t =
           NoxParser_peek(p, 0);
 
-        /* consumes operator and identifier */
-        NoxParser_advance(p, 2);
+        /* consumes operator */
+        NoxParser_advance(p, 1);
 
         t->length += next->length;
         t->literal_type = next->literal_type;

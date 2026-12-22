@@ -1,0 +1,265 @@
+#pragma once
+
+#include "../structures/structures.h"
+#include "../structures/ast_structures.h"
+#include "../structures/bc_structures.h"
+
+#include <stddef.h>
+#include "bc_aux.h"
+#include "bc_values.h"
+
+static inline Nox_BooleanType
+NoxBCCompiler_compile_node
+( const NoxObject_AST_node* n,
+  Nox_BooleanType read );
+
+static inline Nox_BooleanType
+NoxBCCompiler_compile_binary
+(const NoxObject_AST_node* n) {
+  NOX_BCCOMPILER_EVALUATE(NOX_BOOL_FALSE);
+
+  if (n == NULL) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "node = NULL\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  if (n->type != NOX_AST_BINARY) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "node type != AST_BINARY\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  if (n->data.binary.left == NULL ||
+      n->data.binary.right == NULL) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "%s node = NULL\n",
+      n->data.binary.left == NULL &&
+      n->data.binary.right == NULL
+      ? "left & right"
+      : n->data.binary.left == NULL
+        ? "left" : "right"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  Nox_BooleanType read = NOX_BOOL_TRUE;
+
+  NoxObject_AST_node* left = n->data.binary.left;
+  NoxObject_AST_node* right = n->data.binary.right;
+
+  Nox_BooleanType left_ok = NoxBCCompiler_compile_node(left, read);
+  Nox_BooleanType right_ok = NoxBCCompiler_compile_node(right, read);
+
+  if (!left_ok || !right_ok) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "%s compilation = false\n",
+      !left_ok && !right_ok
+      ? "left & right"
+      : !left_ok
+        ? "left" : "right"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  NoxObject_bytecode_instr op;
+  op.first.type = NOX_BC_OPERAND_UNUSED;
+  op.first.data.unused.unused = 0;
+
+  op.second.type = NOX_BC_OPERAND_UNUSED;
+  op.second.data.unused.unused = 0;
+
+  switch(n->data.binary.op) {
+    case NOX_AST_PLUS:
+      op.opcode = NOX_BC_ADD;
+      break;
+
+    case NOX_AST_MINUS:
+      op.opcode = NOX_BC_SUB;
+      break;
+
+    case NOX_AST_MULTIPLY:
+      op.opcode = NOX_BC_MUL;
+      break;
+
+    case NOX_AST_DIVIDE:
+      op.opcode = NOX_BC_DIV;
+      break;
+
+    case NOX_AST_MODULE:
+      op.opcode = NOX_BC_MOD;
+      break;
+
+    case NOX_AST_EQUAL:
+      op.opcode = NOX_BC_EQ;
+      break;
+
+    case NOX_AST_NOT_EQUAL:
+      op.opcode = NOX_BC_NEQ;
+      break;
+
+    case NOX_AST_GREATER:
+      op.opcode = NOX_BC_GT;
+      break;
+
+    case NOX_AST_GREATER_EQUAL:
+      op.opcode = NOX_BC_GTE;
+      break;
+
+    case NOX_AST_LESS:
+      op.opcode = NOX_BC_LT;
+      break;
+
+    case NOX_AST_LESS_EQUAL:
+      op.opcode = NOX_BC_LTE;
+      break;
+
+    case NOX_AST_AND:
+      op.opcode = NOX_BC_AND;
+      break;
+
+    case NOX_AST_OR:
+      op.opcode = NOX_BC_OR;
+      break;
+
+    default: {
+      int size = 0;
+      if (n->data.binary.op_token != NULL) {
+        size = snprintf(
+          NULL, 0,
+          ": %.*s",
+          (int)n->data.binary.op_token->length,
+          n->data.binary.op_token->start
+        );
+      }
+
+      char buffer[size];
+      if (n->data.binary.op_token != NULL) {
+        snprintf(
+          buffer,
+          sizeof(buffer),
+          "%.*s",
+          (int)n->data.binary.op_token->length,
+          n->data.binary.op_token->start
+        );
+      }
+
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "operador não reconhecido em binary%s\n",
+        size == 0 ? "" : buffer
+      );
+
+      return NOX_BOOL_FALSE;
+    }
+  }
+
+  if (!NoxBCCompiler_emit(&op, NULL)) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "falha ao emitir operador\n"
+    );
+    return NOX_BOOL_FALSE;
+  }
+
+  return NOX_BOOL_TRUE;
+}
+
+
+
+static inline Nox_BooleanType
+NoxBCCompiler_compile_unary
+(const NoxObject_AST_node* n) {
+  NOX_BCCOMPILER_EVALUATE(NOX_BOOL_FALSE);
+
+  if (n == NULL) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "node = NULL\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  if (n->type != NOX_AST_UNARY) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "node type != AST_UNARY\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  if (!NoxBCCompiler_compile_node(n->data.unary.operation, NOX_BOOL_TRUE)) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "operation compilation = false\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  NoxObject_bytecode_instr op;
+  op.first.type = NOX_BC_OPERAND_UNUSED;
+  op.first.data.unused.unused = 0;
+
+  op.second.type = NOX_BC_OPERAND_UNUSED;
+  op.second.data.unused.unused = 0;
+
+  switch (n->data.unary.operand) {
+    case NOX_AST_NOT:
+      op.opcode = NOX_BC_NOT;
+      break;
+
+    default: {
+      int size = 1;
+      if (n->data.unary.token != NULL) {
+        size = snprintf(
+          NULL, 0,
+          ": %.*s",
+          (int)n->data.unary.token->length,
+          n->data.unary.token->start
+        );
+      }
+
+      char buffer[size];
+      if (n->data.unary.token != NULL) {
+        snprintf(
+          buffer,
+          sizeof(buffer),
+          ": %.*s",
+          (int)n->data.unary.token->length,
+          n->data.unary.token->start
+        );
+      }
+
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "operador não reconhecido em unary%s\n",
+        size == 1 ? "" : buffer
+      );
+
+      return NOX_BOOL_FALSE;
+    }
+  }
+
+  if (!NoxBCCompiler_emit(&op, NULL)) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "falha ao emitir operador\n"
+    );
+    return NOX_BOOL_FALSE;
+  }
+
+  return NOX_BOOL_TRUE;
+}

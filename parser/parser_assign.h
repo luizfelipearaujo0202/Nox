@@ -527,7 +527,7 @@ static inline NoxObject_AST_node*
 }
 
 /*
-- Função: NoxParser_parse_statement
+- Função: NoxParser_parse_assignment
 
 - Parâmetros:
   @p        - Informações do parser
@@ -590,14 +590,14 @@ static inline NoxObject_AST_node*
   ) {
     NOX_DEBUG_LOG(NOX_DEBUG_INFO,
       "PARSER",
-      "parse_statement",
+      "parse_assignment",
       "operação de atribuição composta detectada\n"
     );
 
     NOX_DEBUG_LOG(
       NOX_DEBUG_TRACE,
       "PARSER",
-      "parse_statement",
+      "parse_assignment",
       "iniciando 'parse_compound_assignment'\n"
     );
 
@@ -607,7 +607,7 @@ static inline NoxObject_AST_node*
   NOX_DEBUG_LOG(
     NOX_DEBUG_TRACE,
     "PARSER",
-    "parse_statement",
+    "parse_assignment",
     "consuming identifier\n"
   );
   NoxObject_AST_node* identifier =
@@ -617,7 +617,7 @@ static inline NoxObject_AST_node*
     { NOX_DEBUG_LOG(
         NOX_DEBUG_FATAL,
         "PARSER",
-        "parse_statement",
+        "parse_assignment",
         "error while consuming identifier\n"
       );
       return NULL; }
@@ -626,7 +626,7 @@ static inline NoxObject_AST_node*
       NoxParser_peek(p, -1);
   NOX_DEBUG_LOG(NOX_DEBUG_VERIFY | NOX_DEBUG_INFO,
     "PARSER",
-    "parse_statement",
+    "parse_assignment",
     "identifier=%s | token=%s\n",
     NoxDebug_show_ast_type(identifier),
     NoxDebug_show_token(debug_identifier_token)
@@ -760,14 +760,14 @@ static inline NoxObject_AST_node*
 
   NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
     "PARSER",
-    "parse_statement",
+    "parse_assignment",
     "consuming assign\n"
   );
   if (!NoxParser_match(p,NOX_ASSIGN, 0)) {
     NOX_DEBUG_LOG(
         NOX_DEBUG_FATAL,
         "PARSER",
-        "parse_statement",
+        "parse_assignment",
         "error while consuming '='\n"
       );
 
@@ -797,7 +797,7 @@ static inline NoxObject_AST_node*
   NOX_DEBUG_LOG(
     NOX_DEBUG_TRACE,
     "PARSER",
-    "parse_statement",
+    "parse_assignment",
     "assign ('=') consumed\n"
   );
   
@@ -807,7 +807,7 @@ static inline NoxObject_AST_node*
   NOX_DEBUG_LOG(
     NOX_DEBUG_TRACE,
     "PARSER",
-    "parse_statement",
+    "parse_assignment",
     "consuming value\n"
   );
   NoxObject_AST_node* value =
@@ -816,7 +816,7 @@ static inline NoxObject_AST_node*
     NOX_DEBUG_LOG(
         NOX_DEBUG_FATAL,
         "PARSER",
-        "parse_statement",
+        "parse_assignment",
         "error while consuming value\n"
       );
     NoxParser_ast_free(identifier);
@@ -879,7 +879,7 @@ static inline NoxObject_AST_node*
     NOX_DEBUG_LOG(
       NOX_DEBUG_ERROR,
       "PARSER",
-      "parse_statement",
+      "parse_assignment",
       "unexpected token"
     );
 

@@ -1,1 +1,1 @@
-decl x|int|
+x = -x
