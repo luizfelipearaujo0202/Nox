@@ -87,7 +87,7 @@ typedef struct {
     struct { Nox_BooleanType value; } boolean;
     struct { Nox_BooleanType value; } null;
     struct { Nox_BooleanType value; } none;
-    struct { size_t address; } jump;
+    struct { size_t index; } jump;
 
     unsigned char unused;
 
@@ -107,12 +107,12 @@ typedef struct {
   Nox_ValueType value;
 
   Nox_BooleanType is_constant;
-  Nox_BooleanType has_value;
+  Nox_BooleanType is_initialized;
 } NoxObject_bc_symbol;
 
 typedef struct {
   NoxObject_dynamic_array* data; // Instructions array
-  NoxObject_dynamic_array* symbols; // Symbol array
+  NoxObject_dynamic_array* symbols; // symbols array
 } NoxObject_bc_context;
 
 
@@ -129,7 +129,7 @@ static inline const char*
 
 #define NOX_BCCOMPILER_DEBUG_LOG(level, ...) \
 do { \
-  NOX_DEBUG_LOG(level, "BCCompiler", \
+  NOX_DEBUG_LOG(level, "BCCOMPILER", \
     NoxBCCompiler_get_function_name(__func__), \
     __VA_ARGS__ \
   ); \

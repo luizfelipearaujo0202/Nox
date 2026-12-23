@@ -189,21 +189,35 @@ NoxBCCompiler_symbol_copy
   if (dest == NULL || src == NULL) 
     { return NOX_BOOL_FALSE; }
 
-  NoxObject_bc_symbol* d =
-    *(NoxObject_bc_symbol**)dest;
+  NoxObject_bc_symbol** d =
+    (NoxObject_bc_symbol**)dest;
 
   const NoxObject_bc_symbol* s =
     *(const NoxObject_bc_symbol**)src;
 
-  *d = *s;
-
-  size_t n = strlen(s->identifier) + 1;
-  char* copy = (char*)NOX_MEM_ALLOC(n);
-  if (copy == NULL)
+  if (s == NULL || s->identifier == NULL)
     { return NOX_BOOL_FALSE; }
 
+  *d = (NoxObject_bc_symbol*)
+    NOX_MEM_ALLOC(sizeof(**d));
+
+  if (*d == NULL)
+    { return NOX_BOOL_FALSE; }
+
+  **d = *s;
+
+  size_t n = strlen(s->identifier) + 1;
+
+  char* copy = (char*)NOX_MEM_ALLOC(n);
+
+  if (copy == NULL) {
+    NOX_MEM_FREE(*d);
+    *d = NULL;
+    return NOX_BOOL_FALSE;
+  }
+
   memcpy(copy, s->identifier, n);
-  d->identifier = copy;
+  (*d)->identifier = copy;
 
   return NOX_BOOL_TRUE;
 }
@@ -215,8 +229,30 @@ NoxBCCompiler_symbol_destroy(void* element) {
   NoxObject_bc_symbol* s =
     *(NoxObject_bc_symbol**)element;
 
-  if (s->identifier == NULL) return;
-  NOX_MEM_FREE(s->identifier);
+  if (s == NULL) return;
+
+  if (s->identifier != NULL)
+    { NOX_MEM_FREE(s->identifier); }
+
+  NOX_MEM_FREE(s);
+}
+
+static inline Nox_BooleanType
+NoxBCCompiler_symbol_compare
+(const void* element, const void* criteria) {
+  if (element == NULL || criteria == NULL)
+    { return NOX_BOOL_FALSE; }
+
+  const NoxObject_bc_symbol* e =
+    *(const NoxObject_bc_symbol**)element;
+
+  const char* c =
+    (const char*)criteria;
+
+  if (strcmp(e->identifier, c) == 0)
+    { return NOX_BOOL_TRUE; }
+
+  return NOX_BOOL_FALSE;
 }
 
 static inline Nox_BooleanType
@@ -228,10 +264,10 @@ NoxBCCompiler_context_init(void) {
 
   NoxObject_dynamic_array* symbols =
     NoxDynaArr_create(
-      sizeof(NoxObject_bc_instr),
+      sizeof(NoxObject_bc_symbol*),
       NoxBCCompiler_symbol_copy,
       NoxBCCompiler_symbol_destroy,
-      NULL
+      NoxBCCompiler_symbol_compare
     );
 
   if (symbols == NULL) {

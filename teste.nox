@@ -1,3 +1,7 @@
-decl const x|int|
-
 x = 10
+
+if x == 10 {
+  ok = true
+} else {
+  ok = false
+}

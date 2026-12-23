@@ -4,14 +4,21 @@
 #include "../structures/ast_structures.h"
 #include "../structures/bc_structures.h"
 
-#include <stddef.h>
+#include "../aux_files/debug.h"
+
 #include "bc_aux.h"
-#include "bc_values.h"
+
+#include <stddef.h>
+#include <stdio.h>
 
 static inline Nox_BooleanType
-NoxBCCompiler_compile_node
-( const NoxObject_AST_node* n,
-  Nox_BCAccess access );
+NoxBCCompiler_compile_node(const NoxObject_AST_node* n, Nox_BCAccess access);
+
+static inline Nox_BooleanType
+NoxBCCompiler_compile_literal(const NoxObject_AST_node* n);
+
+static inline Nox_BooleanType
+NoxBCCompiler_compile_identifier(const NoxObject_AST_node* n, Nox_BCAccess access);
 
 static inline Nox_BooleanType
 NoxBCCompiler_compile_binary
@@ -246,4 +253,92 @@ NoxBCCompiler_compile_unary
   }
 
   return NOX_BOOL_TRUE;
+}
+
+
+static inline Nox_BooleanType
+NoxBCCompiler_compile_statement_array
+(const NoxObject_dynamic_array* a) {
+  NOX_BCCOMPILER_EVALUATE(NOX_BOOL_FALSE);
+
+  if (a == NULL) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "array = NULL\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  if (!NoxDynaArr_is_valid(a)) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "invalid array\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  for (size_t i = 0; i < a->count; i++) {
+    const NoxObject_AST_node* node = 
+      *(const NoxObject_AST_node**)
+      NoxDynaArr_get(a, i);
+
+    if (node == NULL) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "node %zu = NULL\n", i
+      );
+
+      return NOX_BOOL_FALSE;
+    }
+
+    if (!NoxBCCompiler_compile_node(node, NOX_BC_ACCESS_READ)) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "cannot compile node %zu\n", i
+      );
+
+      return NOX_BOOL_FALSE;
+    }
+  }
+  return NOX_BOOL_TRUE;
+}
+
+
+static inline Nox_BooleanType
+NoxBCCompiler_compile_condition
+(const NoxObject_AST_node* n) {
+  NOX_BCCOMPILER_EVALUATE(NOX_BOOL_FALSE);
+
+  if (n == NULL) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "node = NULL\n"
+    );
+    return NOX_BOOL_FALSE;
+  }
+
+  switch (n->type) {
+    case NOX_AST_LITERAL:
+      return NoxBCCompiler_compile_literal(n);
+
+    case NOX_AST_IDENTIFIER:
+      return NoxBCCompiler_compile_identifier(n, NOX_BC_ACCESS_READ);
+
+    case NOX_AST_UNARY:
+      return NoxBCCompiler_compile_unary(n);
+
+    case NOX_AST_BINARY:
+      return NoxBCCompiler_compile_binary(n);
+
+    default: {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "unsupported node type %s\n",
+        NoxDebug_show_ast_type(n)
+      );
+      return NOX_BOOL_FALSE;
+    }
+  }
 }

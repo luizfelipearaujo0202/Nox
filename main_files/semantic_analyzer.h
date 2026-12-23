@@ -1274,8 +1274,9 @@ static inline NoxObject_semantic_visit_result
   );
 
   if (search.found) {
-    NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_LOG(
       NOX_DEBUG_INFO,
+      "", "",
       " | is_const=%s | identifier=%.*s | decl_t=%s | expl_t=%s",
       search.symbol->is_constant ? "true" : "false",
       (int)search.symbol->name_token->length,
@@ -1285,8 +1286,9 @@ static inline NoxObject_semantic_visit_result
     );
   }
 
-  NOX_SEMANTIC_DEBUG_LOG(
-    NOX_DEBUG_INFO, "\n"
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_INFO,
+    "", "","\n"
   );
 
   if (search.had_fatal) {
@@ -1488,6 +1490,8 @@ static inline NoxObject_semantic_visit_result
       decl_type,
       node->data.assignment.explicit_type
     );
+
+  decl.symbol->is_constant = node->data.assignment.is_constant;
 
   NOX_SEMANTIC_DEBUG_LOG(
     NOX_DEBUG_INFO,

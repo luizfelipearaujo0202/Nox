@@ -7,11 +7,23 @@
 #include "../aux_files/debug.h"
 
 #include "bc_aux.h"
-#include "bc_expr.h"
 
-#include <string.h>
-#include <stdio.h>
 #include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static inline Nox_BooleanType
+NoxBCCompiler_compile_binary(const NoxObject_AST_node* n);
+
+static inline Nox_BooleanType
+NoxBCCompiler_compile_unary(const NoxObject_AST_node* n);
+
+static inline Nox_BooleanType
+NoxBCCompiler_compile_assignment(const NoxObject_AST_node* n);
+
+static inline Nox_BooleanType
+NoxBCCompiler_compile_if_statement(const NoxObject_AST_node* n);
 
 static inline Nox_BooleanType
   NoxBCCompiler_compile_literal
@@ -109,7 +121,7 @@ static inline Nox_BooleanType
 
     case NOX_VALUE_STRING_LITERAL: {
       instr.first.type = NOX_BC_OPERAND_STRING;
-      instr.first.data.string.value = strdup(buffer);
+      instr.first.data.string.value = buffer;
     } break;
 
     case NOX_VALUE_NULL_LITERAL: {
@@ -287,6 +299,12 @@ NoxBCCompiler_compile_node
 
     case NOX_AST_BINARY:
       return NoxBCCompiler_compile_binary(n);
+
+    case NOX_AST_ASSIGNMENT:
+      return NoxBCCompiler_compile_assignment(n);
+
+    case NOX_AST_IF:
+      return NoxBCCompiler_compile_if_statement(n);
 
     default:
       NOX_BCCOMPILER_DEBUG_LOG(

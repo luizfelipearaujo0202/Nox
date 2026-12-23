@@ -154,7 +154,7 @@ NoxDebug_show_bc_instr_compact(
     case NOX_BC_JUMP:
     case NOX_BC_JUMP_IF_FALSE:
       snprintf(buffer, sizeof(buffer), "[%zu] %s %zu",
-        index, op, instr->first.data.jump.address);
+        index, op, instr->first.data.jump.index);
       NOX_DEBUG_LOG(NOX_DEBUG_DRAW, "DEBUG", caller, "%s\n", buffer);
       return;
 

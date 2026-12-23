@@ -79,6 +79,77 @@ NoxBCCompiler_self_evaluation(void) {
 
 
 static inline Nox_BooleanType
+NoxBCCompiler_symbol_push
+(const NoxObject_bc_symbol* s) {
+  NOX_BCCOMPILER_EVALUATE(NOX_BOOL_FALSE);
+
+  if (s == NULL) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "symbol = NULL\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  if (s->identifier == NULL) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "symbol identifier = NULL\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  if (!NoxDynaArr_push(
+    NOX_BC_CTX->symbols, 
+    &s, sizeof(NoxObject_bc_symbol*)
+  )) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "push failed\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  return NOX_BOOL_TRUE;
+}
+
+static inline const NoxObject_bc_symbol*
+NoxBCCompiler_symbol_get
+(const char* identifier) {
+  NOX_BCCOMPILER_EVALUATE(NULL);
+
+  if (identifier == NULL) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "identifier = NULL\n"
+    );
+
+    return NULL;
+  }
+
+  int index = NoxDynaArr_find(
+    NOX_BC_CTX->symbols,
+    identifier
+  );
+
+  if (index == -1) {
+    return NULL;
+  }
+
+  const NoxObject_bc_symbol* s =
+    *(NoxObject_bc_symbol**)
+    NoxDynaArr_get(
+      NOX_BC_CTX->symbols, index
+    );
+
+  return s;
+}
+
+
+static inline Nox_BooleanType
 NoxBCCompiler_instr_push
   (const NoxObject_bc_instr* i, size_t* out_handle) {
   if (i == NULL) {

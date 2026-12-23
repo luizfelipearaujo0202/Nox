@@ -13,7 +13,7 @@
 
 static inline Nox_BooleanType
   NoxDynaArr_is_valid
-    (NoxObject_dynamic_array* arr)
+    (const NoxObject_dynamic_array* arr)
     { if (arr == NULL || 
         arr->count > arr->capacity)
       { return NOX_BOOL_FALSE; }
@@ -181,7 +181,7 @@ static inline Nox_BooleanType
 
 
 static inline void*
-  NoxDynaArr_get(NoxObject_dynamic_array* arr, 
+  NoxDynaArr_get(const NoxObject_dynamic_array* arr, 
     size_t index)
   {
     if (!NoxDynaArr_is_valid(arr))

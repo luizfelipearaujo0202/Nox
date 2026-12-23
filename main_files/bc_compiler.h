@@ -5,6 +5,8 @@
 
 #include "../aux_files/dynamic_array.h"
 
+#include "../aux_files/debug.h"
+
 static NoxObject_bc_context* NOX_BC_CTX = NULL;
 
 #include "../bc_compiler/bc_aux.h"
@@ -13,6 +15,7 @@ static NoxObject_bc_context* NOX_BC_CTX = NULL;
 #include "../bc_compiler/bc_values.h"
 #include "../bc_compiler/bc_expr.h"
 #include "../bc_compiler/bc_assign.h"
+#include "../bc_compiler/bc_cond.h"
 
 
 static inline Nox_BooleanType
@@ -81,6 +84,10 @@ NoxBCCompiler_compile(const NoxObject_AST_program* p) {
 
       case NOX_AST_ASSIGNMENT:
         res = NoxBCCompiler_compile_assignment(node);
+        break;
+
+      case NOX_AST_IF:
+        res = NoxBCCompiler_compile_if_statement(node);
         break;
 
       default:
