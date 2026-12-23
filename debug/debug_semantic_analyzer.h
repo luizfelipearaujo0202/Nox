@@ -5,6 +5,30 @@
 #include "debug_aux.h"
 #include "debug_exec.h"
 
+static inline const char*
+  NoxDebug_show_declaration_result
+  (Nox_SemanticDeclarationResult r) {
+  switch (r) {
+    case NOX_DECL_RES_REDECLARED:
+      return "REDECLARED";
+
+    case NOX_DECL_RES_DECLARED:
+      return "DECLARED";
+
+    case NOX_DECL_RES_INHERITED:
+      return "INHERITED";
+
+    case NOX_DECL_RES_REASSIGNED:
+      return "REASSIGNED";
+
+    case NOX_DECL_RES_ERROR:  
+      return "ERROR";
+
+    default:
+      return "UNKNOWN_RESULT";
+  }
+}
+
 static inline void
   NoxDebug_show_visit_result
   (NoxObject_semantic_visit_result r) {

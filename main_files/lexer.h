@@ -646,6 +646,14 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
       t.literal_type = NOX_VALUE_FALSE;
     }
 
+    // MODIFIERS
+    else if (
+      t.length == 5 &&
+      strncmp(t.start, "const", (int)t.length) == 0
+    ) {
+      t.type = NOX_CONST_MOD;
+    }
+
     // KEYWORDS
     else if (
       t.length == 4 &&

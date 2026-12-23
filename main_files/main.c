@@ -296,7 +296,7 @@ int main(int argc, char* argv[]) {
   NOX_DEBUG_LOG(NOX_DEBUG_INFO,
     "MAIN",
     "",
-    "Total de tokens: %zu\n\n", arr.count
+    "Total de tokens: %zu\n", arr.count
   );
 
   for (size_t i = 0; i < arr.count; i++) {
@@ -322,13 +322,13 @@ int main(int argc, char* argv[]) {
     );
   }
 
-  NoxObject_AST_program* pb = NoxParser_parse_program(&parser);
-  if (pb == NULL)
+  NoxObject_AST_program* parsed_program = NoxParser_parse_program(&parser);
+  if (parsed_program == NULL)
     { NOX_DEBUG_LOG(
         NOX_DEBUG_FATAL,
         "MAIN",
         "",
-        "'pb' = null\n"
+        "'parsed_program' = null\n"
       );
       
       NoxMain_show_errors(src, context.registry);
@@ -359,7 +359,7 @@ int main(int argc, char* argv[]) {
     NoxError_regarray_free(context.registry);
 
     NoxFile_free(src);
-    NoxParser_program_free(pb);
+    NoxParser_program_free(parsed_program);
 
     NoxToken_array_free(&arr);
     
@@ -372,7 +372,7 @@ int main(int argc, char* argv[]) {
     "iniciando analisador semântico\n"
   );
   NoxObject_semantic_result sema_res =
-    NoxSemantic_analyze(pb);
+    NoxSemantic_analyze(parsed_program);
 
   NOX_DEBUG_LOG(
     NOX_DEBUG_VERIFY,
@@ -381,31 +381,15 @@ int main(int argc, char* argv[]) {
     sema_res.had_fatal ? "true" : "false",
     sema_res.result ? "true" : "false"
   );
-
-  if (sema_res.had_fatal) {
-    NOX_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "MAIN", "",
-      "fatal detectado\n"
-    );
-
-    NoxSemantic_context_destroy();
-
-    NoxError_regarray_free(context.registry);
-
-    NoxFile_free(src);
-    NoxParser_program_free(pb);
-
-    NoxToken_array_free(&arr);
-    
-    return NoxMain_cleanup_and_exit(1);
-  }
   /*
   Erro semântico "suave" (resultado falso): no modo normal
   para aqui. Em --diag segue pro executor e o erro fica no
   registry pra ser impresso no final junto com os demais.
   */
-  if (!sema_res.result && !NOX_DIAGNOSTIC_MODE) {
+  if (
+      sema_res.had_fatal ||
+      (!sema_res.result && !NOX_DIAGNOSTIC_MODE)
+  ) {
     NoxMain_show_errors(src, context.registry);
 
     NoxSemantic_context_destroy();
@@ -413,7 +397,7 @@ int main(int argc, char* argv[]) {
     NoxError_regarray_free(context.registry);
 
     NoxFile_free(src);
-    NoxParser_program_free(pb);
+    NoxParser_program_free(parsed_program);
 
     NoxToken_array_free(&arr);
 
@@ -431,7 +415,7 @@ int main(int argc, char* argv[]) {
   );
   NoxBCCompiler_context_init();
 
-  NoxObject_AST_node* node = *(NoxObject_AST_node**)NoxDynaArr_get(pb->statements, 0);
+  NoxObject_AST_node* node = *(NoxObject_AST_node**)NoxDynaArr_get(parsed_program->statements, 0);
 
   NOX_DEBUG_LOG(
     NOX_DEBUG_VERIFY,
@@ -440,21 +424,21 @@ int main(int argc, char* argv[]) {
     NoxDebug_show_ast_type(node)
   );
 
-  if (!NoxBCCompiler_compile_literal(node))
+  if (!NoxBCCompiler_compile(parsed_program))
   {
     NOX_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "MAIN",
       "",
-      "falha na compilação de literal\n"
+      "compilation failed\n"
     );
   }
 
-  NoxDebug_show_bytecode(NOX_BC_CTX);
+  NoxDebug_show_bc(NOX_BC_CTX);
 
   NoxError_regarray_free(context.registry);
 
-  NoxParser_program_free(pb);
+  NoxParser_program_free(parsed_program);
   NoxFile_free(src);
 
   NoxToken_array_free(&arr);
@@ -494,7 +478,7 @@ int main(int argc, char* argv[]) {
 
     NoxError_regarray_free(context.registry);
 
-    NoxParser_program_free(pb);
+    NoxParser_program_free(parsed_program);
     NoxFile_free(src);
 
     NoxToken_array_free(&arr);
@@ -521,7 +505,7 @@ int main(int argc, char* argv[]) {
 
     NoxFile_free(src);
 
-    NoxParser_program_free(pb);
+    NoxParser_program_free(parsed_program);
     NoxError_regarray_free(context.registry);
 
     NoxToken_array_free(&arr);
@@ -551,7 +535,7 @@ int main(int argc, char* argv[]) {
 
     NoxFile_free(src);
 
-    NoxParser_program_free(pb);
+    NoxParser_program_free(parsed_program);
     NoxError_regarray_free(context.registry);
 
     NoxToken_array_free(&arr);
@@ -567,7 +551,7 @@ int main(int argc, char* argv[]) {
     "Montando contexto do Executor\n"
   );
   NoxObject_exec_context exec_context;
-  exec_context.program = pb;
+  exec_context.program = parsed_program;
 
   exec_context.index = 0;
   // The executor can be reajusted automatically
@@ -609,7 +593,7 @@ int main(int argc, char* argv[]) {
 
     NoxFile_free(src);
 
-    NoxParser_program_free(pb);
+    NoxParser_program_free(parsed_program);
     NoxError_regarray_free(context.registry);
 
     NoxToken_array_free(&arr);
@@ -650,7 +634,7 @@ int main(int argc, char* argv[]) {
 
   NoxFile_free(src);
 
-  NoxParser_program_free(pb);
+  NoxParser_program_free(parsed_program);
 
   NoxToken_array_free(&arr);
 

@@ -94,13 +94,15 @@ NOX_LPAREN, // '('
 NOX_RPAREN, // ')'
 NOX_LBRACE, // '{'
 NOX_RBRACE, // '}'
-NOX_PIPE, // '|'
+NOX_PIPE,   // '|'
 
-NOX_DECL, // 'decl' to declare something without initial value/implementation
+NOX_DECL,   // 'decl' to declare something without initial value/implementation
 NOX_IF,
 NOX_ELSE, 
 NOX_WHILE,
 NOX_RETURN,
+
+NOX_CONST_MOD, // const modifier
 
 NOX_AND,
 NOX_OR,

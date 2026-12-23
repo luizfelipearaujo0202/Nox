@@ -4,7 +4,21 @@
 #include "debug_exec.h"
 
 static inline const char*
-NoxDebug_bytecode_opcode_name(Nox_ByteCode opcode) {
+NoxDebug_bc_access(Nox_BCAccess access) {
+  switch (access) {
+    case NOX_BC_ACCESS_READ:
+      return "ACCESS_READ";
+
+    case NOX_BC_ACCESS_WRITE:
+      return "ACCESS_WRITE";
+
+    default:
+      return "UNKNOWN_ACCESS_TYPE";
+  }
+}
+
+static inline const char*
+NoxDebug_bc_opcode_name(Nox_BC opcode) {
   switch (opcode) {
     case NOX_BC_PUSH:           return "PUSH";
     case NOX_BC_POP:            return "POP";
@@ -32,6 +46,8 @@ NoxDebug_bytecode_opcode_name(Nox_ByteCode opcode) {
     case NOX_BC_DECL:           return "DECL";
     case NOX_BC_EXPL_T:         return "EXPL_T";
 
+    case NOX_BC_CONST:          return "CONST";
+
     case NOX_BC_JUMP:           return "JUMP";
     case NOX_BC_JUMP_IF_FALSE:  return "JUMP_IF_FALSE";
 
@@ -40,16 +56,11 @@ NoxDebug_bytecode_opcode_name(Nox_ByteCode opcode) {
 }
 
 static inline const char*
-NoxDebug_bytecode_operand_type_name(
-  Nox_ByteCodeOperandType type
+NoxDebug_bc_operand_type_name(
+  Nox_BCOperandType type
 ) {
   switch (type) {
     case NOX_BC_OPERAND_UNUSED:   return "UNUSED";
-
-    case NOX_BC_OPERAND_DECL:     return "DECL";
-    case NOX_BC_OPERAND_STORE:    return "STORE";
-    case NOX_BC_OPERAND_EXPL_T:   return "EXPL_T";
-    case NOX_BC_OPERAND_LOAD:     return "LOAD";
 
     case NOX_BC_OPERAND_INTEGER:  return "INTEGER";
     case NOX_BC_OPERAND_FLOATING: return "FLOATING";
@@ -65,10 +76,10 @@ NoxDebug_bytecode_operand_type_name(
 }
 
 static inline void
-NoxDebug_show_bytecode_operand_compact(
+NoxDebug_show_bc_operand_compact(
   char* buffer,
   size_t size,
-  const NoxObject_bytecode_operand* operand
+  const NoxObject_bc_operand* operand
 ) {
   if (operand == NULL) {
     snprintf(buffer, size, "?");
@@ -96,16 +107,16 @@ NoxDebug_show_bytecode_operand_compact(
       break;
     default:
       snprintf(buffer, size, "%s",
-        NoxDebug_bytecode_operand_type_name(operand->type));
+        NoxDebug_bc_operand_type_name(operand->type));
       break;
   }
 }
 
 static inline void
-NoxDebug_show_bytecode_instr_compact(
+NoxDebug_show_bc_instr_compact(
   const char* caller,
   size_t index,
-  const NoxObject_bytecode_instr* instr
+  const NoxObject_bc_instr* instr
 ) {
   char buffer[256];
   char operand[128];
@@ -116,17 +127,18 @@ NoxDebug_show_bytecode_instr_compact(
     return;
   }
 
-  const char* op = NoxDebug_bytecode_opcode_name(instr->opcode);
+  const char* op = NoxDebug_bc_opcode_name(instr->opcode);
 
   /* Operandos comuns: nome de variável, tipo explícito e jump. */
   switch (instr->opcode) {
+    case NOX_BC_CONST:
     case NOX_BC_DECL:
     case NOX_BC_LOAD:
     case NOX_BC_STORE:
       snprintf(buffer, sizeof(buffer), "[%zu] %s \"%s\"",
         index, op,
-        instr->first.data.var_name.identifier
-          ? instr->first.data.var_name.identifier : "(null)");
+        instr->first.data.identifier
+          ? instr->first.data.identifier : "(null)");
       NOX_DEBUG_LOG(NOX_DEBUG_DRAW, "DEBUG", caller, "%s\n", buffer);
       return;
 
@@ -151,21 +163,16 @@ NoxDebug_show_bytecode_instr_compact(
   }
 
   /* PUSH e demais: pega o primeiro operando que não seja UNUSED/NONE. */
-  NoxDebug_show_bytecode_operand_compact(
+  NoxDebug_show_bc_operand_compact(
     operand, sizeof(operand), &instr->first);
 
-  if (instr->first.type == NOX_BC_OPERAND_UNUSED ||
-      instr->first.type == NOX_BC_OPERAND_NONE) {
-    NoxDebug_show_bytecode_operand_compact(
+  if (instr->first.unused) {
+    NoxDebug_show_bc_operand_compact(
       operand, sizeof(operand), &instr->second);
   }
 
-  if (instr->first.type == NOX_BC_OPERAND_UNUSED ||
-      instr->first.type == NOX_BC_OPERAND_NONE) {
-    if (instr->second.type == NOX_BC_OPERAND_UNUSED ||
-        instr->second.type == NOX_BC_OPERAND_NONE) {
+  if (instr->first.unused && instr->second.unused) {
       snprintf(buffer, sizeof(buffer), "[%zu] %s", index, op);
-    }
   } else {
     snprintf(buffer, sizeof(buffer), "[%zu] %s %s",
       index, op, operand);
@@ -174,8 +181,8 @@ NoxDebug_show_bytecode_instr_compact(
 }
 
 static inline void
-NoxDebug_show_bytecode(const NoxObject_bytecode_context* ctx) {
-  const char* fn = "NoxDebug_show_bytecode";
+NoxDebug_show_bc(const NoxObject_bc_context* ctx) {
+  const char* fn = "NoxDebug_show_bc";
   char buffer[256];
 
   NOX_DEBUG_LOG(NOX_DEBUG_DRAW, "DEBUG", fn,
@@ -194,9 +201,9 @@ NoxDebug_show_bytecode(const NoxObject_bytecode_context* ctx) {
   NOX_DEBUG_LOG(NOX_DEBUG_DRAW, "DEBUG", fn, "%s", buffer);
 
   for (size_t i = 0; i < ctx->data->count; i++) {
-    NoxObject_bytecode_instr* instr =
-      (NoxObject_bytecode_instr*)NoxDynaArr_get(ctx->data, i);
-    NoxDebug_show_bytecode_instr_compact(fn, i, instr);
+    NoxObject_bc_instr* instr =
+      (NoxObject_bc_instr*)NoxDynaArr_get(ctx->data, i);
+    NoxDebug_show_bc_instr_compact(fn, i, instr);
   }
 
   NOX_DEBUG_LOG(NOX_DEBUG_DRAW, "DEBUG", fn,

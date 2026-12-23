@@ -4,8 +4,11 @@
 #include "../structures/ast_structures.h"
 #include "../structures/bc_structures.h"
 
+#include "../aux_files/debug.h"
+
 #include "bc_aux.h"
 #include "bc_expr.h"
+
 #include <string.h>
 #include <stdio.h>
 #include <stddef.h>
@@ -13,24 +16,10 @@
 static inline Nox_BooleanType
   NoxBCCompiler_compile_literal
   (const NoxObject_AST_node* n) {
-  NOX_BCCOMPILER_EVALUATE(NOX_BOOL_FALSE);
-
-  if (n == NULL) {
-    NOX_BCCOMPILER_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "node = NULL\n"
-    );
-
-    return NOX_BOOL_FALSE;
-  }
-
-  if (n->type != NOX_AST_LITERAL) {
-    NOX_BCCOMPILER_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "node type != AST_LITERAL\n"
-    );
-    return NOX_BOOL_FALSE;
-  }
+  NOX_BCCOMPILER_FUNC_INIT(
+    NOX_BOOL_FALSE,
+    n, NOX_AST_LITERAL
+  );
 
   if (n->data.token == NULL) {
     NOX_BCCOMPILER_DEBUG_LOG(
@@ -48,12 +37,16 @@ static inline Nox_BooleanType
     return NOX_BOOL_FALSE;
   }
 
-  NoxObject_bytecode_instr instr;
+  NoxObject_bc_instr instr;
+  memset(&instr, 0, sizeof(instr));
 
   instr.opcode = NOX_BC_PUSH;
 
+  instr.first.unused = NOX_BOOL_FALSE;
+
+  instr.second.unused = NOX_BOOL_TRUE;
   instr.second.type = NOX_BC_OPERAND_UNUSED;
-  instr.second.data.unused.unused = 0;
+  instr.second.data.unused = 0;
 
   int size = snprintf(
     NULL, 0, 
@@ -101,7 +94,7 @@ static inline Nox_BooleanType
 
     case NOX_VALUE_FALSE: {
       instr.first.type = NOX_BC_OPERAND_BOOL;
-      instr.first.data.boolean.value = NOX_BOOL_TRUE;
+      instr.first.data.boolean.value = NOX_BOOL_FALSE;
     } break;
 
     case NOX_VALUE_INT_LITERAL: {
@@ -128,30 +121,41 @@ static inline Nox_BooleanType
       instr.first.type = NOX_BC_OPERAND_NONE;
       instr.first.data.none.value = NOX_BOOL_TRUE;
     } break;
+
+    default:
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "literal type not recognised\n"
+      );
+      return NOX_BOOL_FALSE;
   }
 
   if (!NoxBCCompiler_emit(&instr, NULL)) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "falha ao emitir instrução\n"
+      "failed to emit instruction\n"
     );
     return NOX_BOOL_FALSE;
   }
 
   if (n->data.token->type == NOX_MINUS) {
-    NoxObject_bytecode_instr op;
-    op.first.type = NOX_BC_OPERAND_UNUSED;
-    op.first.data.unused.unused = 0;
+    NoxObject_bc_instr op;
+    memset(&op, 0, sizeof(op));
 
+    op.first.unused = NOX_BOOL_TRUE;
+    op.first.type = NOX_BC_OPERAND_UNUSED;
+    op.first.data.unused = 0;
+
+    op.second.unused = NOX_BOOL_TRUE;
     op.second.type = NOX_BC_OPERAND_UNUSED;
-    op.second.data.unused.unused = 0;
+    op.second.data.unused = 0;
 
     op.opcode = NOX_BC_NEG;
 
     if (!NoxBCCompiler_emit(&op, NULL)) {
       NOX_BCCOMPILER_DEBUG_LOG(
         NOX_DEBUG_FATAL,
-        "falha ao emitir instrução de operador\n"
+        "failed to emit operator instruction\n"
       );
       return NOX_BOOL_FALSE;
     }
@@ -163,24 +167,11 @@ static inline Nox_BooleanType
 static inline Nox_BooleanType
   NoxBCCompiler_compile_identifier
   ( const NoxObject_AST_node* n,
-    Nox_BooleanType read) {
-  NOX_BCCOMPILER_EVALUATE(NOX_BOOL_FALSE);
-
-  if (n == NULL) {
-    NOX_BCCOMPILER_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "node = NULL\n"
-    );
-    return NOX_BOOL_FALSE;
-  }
-
-  if (n->type != NOX_AST_IDENTIFIER) {
-    NOX_BCCOMPILER_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "node type != AST_IDENTIFIER\n"
-    );
-    return NOX_BOOL_FALSE;
-  }
+    Nox_BCAccess access) {
+  NOX_BCCOMPILER_FUNC_INIT(
+    NOX_BOOL_FALSE,
+    n, NOX_AST_IDENTIFIER
+  );
 
   if (n->data.token == NULL) {
     NOX_BCCOMPILER_DEBUG_LOG(
@@ -198,56 +189,81 @@ static inline Nox_BooleanType
     return NOX_BOOL_FALSE;
   }
 
-  NoxObject_bytecode_instr instr;
-
   int size = snprintf(
     NULL, 0, 
     "%.*s",
     (int)n->data.token->length,
     n->data.token->start
-  );
+  ) + 1;
 
-  char buffer[size + 1];
+  char* buffer = (char*)NOX_MEM_ALLOC(size);
+  if (buffer == NULL) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "buffer allocation failed\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
   snprintf(
     buffer,
-    sizeof(buffer),
+    size,
     "%.*s",
     (int)n->data.token->length,
     n->data.token->start
   );
 
+  NoxObject_bc_instr instr;
+  memset(&instr, 0, sizeof(instr));
+
+  instr.first.unused = NOX_BOOL_FALSE;
+  instr.first.type = NOX_BC_OPERAND_IDENTIFIER;
+  instr.first.data.identifier = buffer;
+
+  instr.second.unused = NOX_BOOL_TRUE;
   instr.second.type = NOX_BC_OPERAND_UNUSED;
-  instr.second.data.unused.unused = 0;
+  instr.second.data.unused = 0;
 
-  if (read) {
-    instr.opcode = NOX_BC_LOAD;
-    instr.first.type = NOX_BC_OPERAND_LOAD;
+  Nox_BooleanType r = NOX_BOOL_TRUE;
 
-    instr.first.data.var_name.identifier = buffer;
+  switch (access) {
+    case NOX_BC_ACCESS_READ: {
+      instr.opcode = NOX_BC_LOAD;
+    } break;
+    
+    case NOX_BC_ACCESS_WRITE: {
+      instr.opcode = NOX_BC_STORE;
+    } break;
+
+    default:
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "access not recognised: %s",
+        NoxDebug_bc_access(access)
+      );
+
+      r = NOX_BOOL_FALSE;
   }
-  else {
-    instr.opcode = NOX_BC_STORE;
-    instr.first.type = NOX_BC_OPERAND_STORE;
 
-    instr.first.data.var_name.identifier = buffer;
-  }
-
-  if (!NoxBCCompiler_emit(&instr, NULL)) {
+  if (r && !NoxBCCompiler_emit(&instr, NULL)) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "propagation: push falhou\n"
+      "failed to emit instruction\n"
     );
-    return NOX_BOOL_FALSE;
+    r = NOX_BOOL_FALSE;
   }
 
-  return NOX_BOOL_TRUE;
+  NOX_MEM_FREE(buffer);
+
+  return r;
 }
 
 /* Node Compilation */
 static inline Nox_BooleanType
 NoxBCCompiler_compile_node
 ( const NoxObject_AST_node* n,
-  Nox_BooleanType read ) {
+  Nox_BCAccess access ) {
   NOX_BCCOMPILER_EVALUATE(NOX_BOOL_FALSE);
 
   if (n == NULL) {
@@ -264,7 +280,10 @@ NoxBCCompiler_compile_node
       return NoxBCCompiler_compile_literal(n);
 
     case NOX_AST_IDENTIFIER:
-      return NoxBCCompiler_compile_identifier(n, read);
+      return NoxBCCompiler_compile_identifier(n, access);
+
+    case NOX_AST_UNARY:
+      return NoxBCCompiler_compile_unary(n);
 
     case NOX_AST_BINARY:
       return NoxBCCompiler_compile_binary(n);

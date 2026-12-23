@@ -37,21 +37,21 @@ typedef enum {
   // VARIABLES
   NOX_BC_LOAD,
   NOX_BC_STORE,
-  NOX_BC_DECL,
+  NOX_BC_DECL,   // declare
   NOX_BC_EXPL_T, // explicit type set
+
+  // MODIFIERS
+  NOX_BC_CONST,  // constant set
 
   // FLOW CONTROL
   NOX_BC_JUMP,
   NOX_BC_JUMP_IF_FALSE
-} Nox_ByteCode;
+} Nox_BC;
 
 typedef enum {
   NOX_BC_OPERAND_UNUSED,
 
-  NOX_BC_OPERAND_DECL,
-  NOX_BC_OPERAND_STORE,
-  NOX_BC_OPERAND_EXPL_T,
-  NOX_BC_OPERAND_LOAD,
+  NOX_BC_OPERAND_IDENTIFIER,
 
   NOX_BC_OPERAND_INTEGER,
   NOX_BC_OPERAND_FLOATING,
@@ -61,20 +61,23 @@ typedef enum {
   NOX_BC_OPERAND_NONE,
 
   NOX_BC_OPERAND_JUMP
-} Nox_ByteCodeOperandType;
+} Nox_BCOperandType;
+
+typedef enum {
+  NOX_BC_ACCESS_READ,
+  NOX_BC_ACCESS_WRITE
+} Nox_BCAccess;
 
 typedef struct {
-  Nox_ByteCodeOperandType type;
+  Nox_BooleanType unused;
+  Nox_BCOperandType type;
 
   union {
 
-    struct {
-      const char* identifier;
-    } var_name;
+    const char* identifier;
 
     struct {
       const char* identifier;
-      Nox_BooleanType explicit_type;
       Nox_ValueType declared_type;
     } explicit_t;
 
@@ -86,20 +89,31 @@ typedef struct {
     struct { Nox_BooleanType value; } none;
     struct { size_t address; } jump;
 
-    struct { unsigned char unused; } unused;
+    unsigned char unused;
 
   } data;
-} NoxObject_bytecode_operand;
+} NoxObject_bc_operand;
 
 typedef struct {
-  Nox_ByteCode opcode;
-  NoxObject_bytecode_operand first;
-  NoxObject_bytecode_operand second;  
-} NoxObject_bytecode_instr;
+  Nox_BC opcode;
+  NoxObject_bc_operand first;
+  NoxObject_bc_operand second;  
+} NoxObject_bc_instr;
+
 
 typedef struct {
-  NoxObject_dynamic_array* data;
-} NoxObject_bytecode_context;
+  char* identifier;
+
+  Nox_ValueType value;
+
+  Nox_BooleanType is_constant;
+  Nox_BooleanType has_value;
+} NoxObject_bc_symbol;
+
+typedef struct {
+  NoxObject_dynamic_array* data; // Instructions array
+  NoxObject_dynamic_array* symbols; // Symbol array
+} NoxObject_bc_context;
 
 
 static inline const char*

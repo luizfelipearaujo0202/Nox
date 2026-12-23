@@ -215,6 +215,62 @@ static inline NoxObject_semantic_visit_result
     return res;
   }
 
+  /* use of undefined identifier */
+  if (!search.symbol->is_initialized) {
+    NOX_SEMANTIC_DEBUG_LOG(
+      NOX_DEBUG_TRACE,
+      "use of undeclared identifier"
+    );
+
+    if (search.symbol->name_token != NULL) {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        " \"%.*s\"",
+        (int)search.symbol->name_token->length,
+        search.symbol->name_token->start
+      );
+    }
+
+    NOX_SEMANTIC_DEBUG_LOG(
+      NOX_DEBUG_TRACE,
+      "\n"
+    );
+
+    NoxObject_error_note* note = NULL;
+
+    if (search.symbol->declaration_token != NULL) {
+      note = NoxError_create_note(
+        "declared here:",
+        search.symbol->declaration_token->line,
+        search.symbol->declaration_token->column,
+        0
+      );
+
+      if (note == NULL) {
+        NOX_SEMANTIC_DEBUG_LOG(
+          NOX_DEBUG_FATAL,
+          "failure while creating 'declared here' note\n"
+        );
+      }
+    }
+
+    if (!NoxSemantic_create_error(
+      NOX_ERROR, NOX_ERROR_SEMANTIC,
+      note,
+      t->line, t->column, t->column + t->length,
+      "use of undefined identifier \"%.*s\"",
+      (int)t->length, t->start
+    )) {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "failure while creating 'use of undefined identifier' error\n"
+      );
+    }
+
+    res.type_inferred = NOX_INVALID_VALUE;
+    return res;
+  }
+
   res.type_inferred = search.symbol->declared_type;
   res.eval.result = NOX_BOOL_TRUE;
   return res;
@@ -362,9 +418,27 @@ static inline NoxObject_semantic_visit_result
     node->data.unary.token != NULL
     ? NOX_BOOL_TRUE : NOX_BOOL_FALSE;
 
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_INFO,
+    "token: %s\n",
+    token ? "true" : "false"
+  );
+
   // operation evaluation
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_TRACE,
+    "evaluating operation\n"
+  );
+
   NoxObject_semantic_visit_result operation_eval =
     NoxSemantic_visit(node->data.unary.operation);
+
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_INFO,
+    "operation evaluation: res=%s | fatal=%s\n",
+    operation_eval.eval.result ? "true" : "false",
+    operation_eval.eval.had_fatal ? "true" : "false"
+  );
 
   eval.data.unary.operation = operation_eval.eval;
   eval.data.unary.token = token;
@@ -389,10 +463,144 @@ static inline NoxObject_semantic_visit_result
     eval.eval.had_fatal = NOX_BOOL_TRUE;
   }
 
+  switch (node->data.unary.operand) {
+    case NOX_AST_NOT: {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_INFO,
+        "operand type: %s | operand type inferred: %s\n",
+        NoxDebug_show_ast_type(node->data.unary.operation),
+        NoxDebug_value_type_name_lower(operation_eval.type_inferred)
+      );
+
+      if (operation_eval.type == NOX_AST_LITERAL &&
+          operation_eval.type_inferred != NOX_BOOL_VALUE) {
+        if (!NoxSemantic_create_error(
+          NOX_ERROR, NOX_ERROR_TYPE,
+          NULL,
+          node->data.unary.operation->data.token->line,
+          node->data.unary.operation->data.token->column,
+          node->data.unary.operation->data.token->column +
+            node->data.unary.operation->data.token->length,
+          "operator \"not\" requires a boolean operand, got %s",
+          NoxDebug_literal_type_name_lower(
+            node->data.unary.operation->data.token->literal_type
+          )
+        )) {
+          NOX_SEMANTIC_DEBUG_LOG(
+            NOX_DEBUG_ERROR,
+            "failure while creating type mismatch error\n"
+          );
+
+          eval.eval.had_fatal = NOX_BOOL_TRUE;
+        }
+
+        return eval;
+      }
+
+      if (operation_eval.type == NOX_AST_IDENTIFIER) {
+        NoxObject_semantic_search_result res =
+          NoxSemantic_scope_resolve(
+            node->data.unary.operation->data.token
+          );
+
+        if (res.had_fatal) {
+          NOX_SEMANTIC_DEBUG_LOG(
+            NOX_DEBUG_ERROR,
+            "propagation: operation token resolve returned false\n"
+          );
+  
+          eval.eval.had_fatal = NOX_BOOL_TRUE;
+          return eval;
+        };
+
+        if (!res.found) {
+          if (!NoxSemantic_create_error(
+            NOX_ERROR, NOX_ERROR_TYPE,
+            NULL,
+            node->data.unary.operation->data.token->line,
+            node->data.unary.operation->data.token->column,
+            node->data.unary.operation->data.token->column +
+              node->data.unary.operation->data.token->length,
+            "use of undeclared identifier \"%.*s\"",
+            (int)node->data.unary.operation->data.token->length,
+            node->data.unary.operation->data.token->start
+          )) {
+            NOX_SEMANTIC_DEBUG_LOG(
+              NOX_DEBUG_ERROR,
+              "failure while creating undeclared identifier error\n"
+            );
+
+            eval.eval.had_fatal = NOX_BOOL_TRUE;
+          }
+
+          return eval;
+        }
+
+        if (res.symbol->declared_type != NOX_BOOL_VALUE) {
+          NoxObject_error_note* note = NULL;
+
+          if (res.symbol->declaration_token != NULL) {
+            note = NoxError_create_note(
+              "last assignment here:",
+              res.symbol->declaration_token->line,
+              res.symbol->declaration_token->column,
+              0
+            );
+
+            if (note == NULL) {
+              NOX_SEMANTIC_DEBUG_LOG(
+                NOX_DEBUG_ERROR,
+                "failure while creating error note 'last assignment here'\n"
+              );
+            }
+          }
+
+          if (!NoxSemantic_create_error(
+            NOX_ERROR, NOX_ERROR_TYPE,
+            note,
+            node->data.unary.operation->data.token->line,
+            node->data.unary.operation->data.token->column,
+            node->data.unary.operation->data.token->column +
+              node->data.unary.operation->data.token->length,
+            "operator \"not\" requires a boolean operand, got %s",
+            NoxDebug_value_type_name_lower(
+              res.symbol->declared_type
+            )
+          )) {
+            NOX_SEMANTIC_DEBUG_LOG(
+              NOX_DEBUG_ERROR,
+              "failure while creating type mismatch error\n"
+            );
+
+            eval.eval.had_fatal = NOX_BOOL_TRUE;
+          }
+
+          return eval;
+        }
+      }
+    } break;
+
+    default: {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "operand %s not recognised in unary\n",
+        NoxDebug_show_ast_operator(node->data.unary.operand)
+      );
+
+      eval.eval.had_fatal = NOX_BOOL_TRUE;
+    } break;
+  }
   if (eval.eval.had_fatal) return eval;
 
   eval.type_inferred = NoxSemantic_get_type(node);
   eval.eval.result = operation_eval.eval.result;
+
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_INFO,
+    "type_inferred: %s\n",
+    NoxDebug_value_type_name(eval.type_inferred)
+  );
+
   return eval;
 }
 /* -------------------------------------- */
@@ -1068,13 +1276,18 @@ static inline NoxObject_semantic_visit_result
   if (search.found) {
     NOX_SEMANTIC_DEBUG_LOG(
       NOX_DEBUG_INFO,
-      " | identifier=%.*s | decl_t=%s | expl_t=%s",
+      " | is_const=%s | identifier=%.*s | decl_t=%s | expl_t=%s",
+      search.symbol->is_constant ? "true" : "false",
       (int)search.symbol->name_token->length,
       search.symbol->name_token->start,
       NoxDebug_value_type_name_lower(search.symbol->declared_type),
       search.symbol->explicit_type ? "true" : "false"
     );
   }
+
+  NOX_SEMANTIC_DEBUG_LOG(
+    NOX_DEBUG_INFO, "\n"
+  );
 
   if (search.had_fatal) {
     NOX_SEMANTIC_DEBUG_LOG(
@@ -1083,6 +1296,42 @@ static inline NoxObject_semantic_visit_result
     );
 
     res.eval.had_fatal = NOX_BOOL_TRUE;
+    return res;
+  }
+
+
+  // Try to modify constant
+  if (
+      search.found && 
+      search.symbol->is_constant &&
+      search.symbol->is_initialized
+    ) {
+    NoxObject_error_note* note = NULL;
+
+    if (search.found &&
+        search.symbol->declaration_token != NULL) {
+      note = NoxError_create_note(
+        "previously defined here:",
+        search.symbol->declaration_token->line,
+        1, 0
+      );
+    }
+
+    if (!NoxSemantic_create_error(
+      NOX_ERROR, NOX_ERROR_SEMANTIC,
+      note,
+      ident->data.token->line,
+      1, 0,
+      "constant \"%.*s\" is not reassignable",
+      ident->data.token->length,
+      ident->data.token->start
+    )) {
+      NOX_SEMANTIC_DEBUG_LOG(
+        NOX_DEBUG_ERROR,
+        "failure while creating constant reassign error\n"
+      );
+    }
+
     return res;
   }
 
@@ -1242,10 +1491,11 @@ static inline NoxObject_semantic_visit_result
 
   NOX_SEMANTIC_DEBUG_LOG(
     NOX_DEBUG_INFO,
-    "decl res: "
+    "decl res: fatal=%s | status=%s | symbol=%s\n",
+    decl.had_fatal ? "true" : "false",
+    NoxDebug_show_declaration_result(decl.status),
+    decl.symbol != NULL ? "OK" : "NULL"
   );
-
-  
 
   if (decl.had_fatal) {
     NOX_SEMANTIC_DEBUG_LOG(
@@ -1260,6 +1510,17 @@ static inline NoxObject_semantic_visit_result
   if (decl.status == NOX_DECL_RES_REDECLARED)
     { ok = NOX_BOOL_FALSE; }
 
+  if (decl.symbol != NULL) {
+    decl.symbol->is_initialized =
+      (
+        ok &&
+        value_type != NOX_NONE_VALUE &&
+        value_type != NOX_INVALID_VALUE
+      )
+      ? NOX_BOOL_TRUE
+      : NOX_BOOL_FALSE;
+  }
+
   /*
   Variável sem tipo explícito guarda o tipo
   inferido no próprio símbolo, pra próximas
@@ -1272,11 +1533,7 @@ static inline NoxObject_semantic_visit_result
     decl.symbol->declared_type = value_type;
   }
 
-  res.type_inferred =
-    node->data.assignment.explicit_type
-    ? node->data.assignment.type
-    : value_type;
-
+  res.type_inferred = value_type;
   res.eval.result = ok;
   return res;
 }
@@ -1514,6 +1771,8 @@ static inline NoxObject_semantic_visit_result
     res.eval.had_fatal = NOX_BOOL_TRUE;
     return res;
   }
+
+  res.eval.had_fatal = NOX_BOOL_FALSE;
 
   NoxObject_semantic_visit_result cond_res =
     NoxSemantic_visit(node->data.if_statement.condition);

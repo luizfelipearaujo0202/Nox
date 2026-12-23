@@ -7,7 +7,7 @@
 
 #include <stddef.h>
 
-extern NoxObject_bytecode_context* NOX_BC_CTX;
+extern NoxObject_bc_context* NOX_BC_CTX;
 
 static inline Nox_BooleanType
 NoxBCCompiler_self_evaluation(void) {
@@ -49,10 +49,38 @@ NoxBCCompiler_self_evaluation(void) {
     } \
 } while (0)
 
+#define NOX_BCCOMPILER_FUNC_INIT(value, node, expected_node_type) \
+  do { \
+    if (!NoxBCCompiler_self_evaluation()) { \
+      NOX_BCCOMPILER_DEBUG_LOG( \
+        NOX_DEBUG_FATAL, \
+        "invalid context\n" \
+      ); \
+      return (value); \
+    } \
+\
+    if (node == NULL) { \
+      NOX_BCCOMPILER_DEBUG_LOG( \
+        NOX_DEBUG_FATAL, \
+        "node = NULL\n" \
+      ); \
+      return (value); \
+    } \
+\
+    if (node->type != expected_node_type) { \
+      NOX_BCCOMPILER_DEBUG_LOG( \
+        NOX_DEBUG_FATAL, \
+        "node type != %s\n", \
+        NoxDebug_ast_type_name(expected_node_type) \
+      ); \
+      return (value); \
+    } \
+  } while (0)
+
 
 static inline Nox_BooleanType
 NoxBCCompiler_instr_push
-  (const NoxObject_bytecode_instr* i, size_t* out_handle) {
+  (const NoxObject_bc_instr* i, size_t* out_handle) {
   if (i == NULL) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
@@ -81,7 +109,7 @@ NoxBCCompiler_instr_push
 }
 
 
-static inline NoxObject_bytecode_instr*
+static inline NoxObject_bc_instr*
 NoxBCCompiler_instr_get(size_t index) {
 
   NOX_BCCOMPILER_EVALUATE(NULL);
@@ -96,14 +124,14 @@ NoxBCCompiler_instr_get(size_t index) {
     return NULL;
   }
 
-  return (NoxObject_bytecode_instr*)
+  return (NoxObject_bc_instr*)
     NoxDynaArr_get(NOX_BC_CTX->data, index);
 }
 
 
 static inline Nox_BooleanType
 NoxBCCompiler_emit
-(NoxObject_bytecode_instr* i, size_t* handle) {
+(NoxObject_bc_instr* i, size_t* handle) {
   if (!NoxBCCompiler_instr_push(i, handle)) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,

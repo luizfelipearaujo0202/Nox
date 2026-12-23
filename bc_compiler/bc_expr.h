@@ -11,30 +11,15 @@
 static inline Nox_BooleanType
 NoxBCCompiler_compile_node
 ( const NoxObject_AST_node* n,
-  Nox_BooleanType read );
+  Nox_BCAccess access );
 
 static inline Nox_BooleanType
 NoxBCCompiler_compile_binary
 (const NoxObject_AST_node* n) {
-  NOX_BCCOMPILER_EVALUATE(NOX_BOOL_FALSE);
-
-  if (n == NULL) {
-    NOX_BCCOMPILER_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "node = NULL\n"
-    );
-
-    return NOX_BOOL_FALSE;
-  }
-
-  if (n->type != NOX_AST_BINARY) {
-    NOX_BCCOMPILER_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "node type != AST_BINARY\n"
-    );
-
-    return NOX_BOOL_FALSE;
-  }
+  NOX_BCCOMPILER_FUNC_INIT(
+    NOX_BOOL_FALSE,
+    n, NOX_AST_BINARY
+  );
 
   if (n->data.binary.left == NULL ||
       n->data.binary.right == NULL) {
@@ -51,7 +36,7 @@ NoxBCCompiler_compile_binary
     return NOX_BOOL_FALSE;
   }
 
-  Nox_BooleanType read = NOX_BOOL_TRUE;
+  Nox_BCAccess read = NOX_BC_ACCESS_READ;
 
   NoxObject_AST_node* left = n->data.binary.left;
   NoxObject_AST_node* right = n->data.binary.right;
@@ -72,12 +57,16 @@ NoxBCCompiler_compile_binary
     return NOX_BOOL_FALSE;
   }
 
-  NoxObject_bytecode_instr op;
-  op.first.type = NOX_BC_OPERAND_UNUSED;
-  op.first.data.unused.unused = 0;
+  NoxObject_bc_instr op;
+  memset(&op, 0, sizeof(op));
 
+  op.first.unused = NOX_BOOL_TRUE;
+  op.first.type = NOX_BC_OPERAND_UNUSED;
+  op.first.data.unused = 0;
+
+  op.second.unused = NOX_BOOL_TRUE;
   op.second.type = NOX_BC_OPERAND_UNUSED;
-  op.second.data.unused.unused = 0;
+  op.second.data.unused = 0;
 
   switch(n->data.binary.op) {
     case NOX_AST_PLUS:
@@ -180,27 +169,12 @@ NoxBCCompiler_compile_binary
 static inline Nox_BooleanType
 NoxBCCompiler_compile_unary
 (const NoxObject_AST_node* n) {
-  NOX_BCCOMPILER_EVALUATE(NOX_BOOL_FALSE);
+  NOX_BCCOMPILER_FUNC_INIT(
+    NOX_BOOL_FALSE,
+    n, NOX_AST_UNARY
+  );
 
-  if (n == NULL) {
-    NOX_BCCOMPILER_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "node = NULL\n"
-    );
-
-    return NOX_BOOL_FALSE;
-  }
-
-  if (n->type != NOX_AST_UNARY) {
-    NOX_BCCOMPILER_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "node type != AST_UNARY\n"
-    );
-
-    return NOX_BOOL_FALSE;
-  }
-
-  if (!NoxBCCompiler_compile_node(n->data.unary.operation, NOX_BOOL_TRUE)) {
+  if (!NoxBCCompiler_compile_node(n->data.unary.operation, NOX_BC_ACCESS_READ)) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "operation compilation = false\n"
@@ -209,16 +183,26 @@ NoxBCCompiler_compile_unary
     return NOX_BOOL_FALSE;
   }
 
-  NoxObject_bytecode_instr op;
-  op.first.type = NOX_BC_OPERAND_UNUSED;
-  op.first.data.unused.unused = 0;
+  NoxObject_bc_instr op;
+  memset(&op, 0, sizeof(op));
 
+  op.first.unused = NOX_BOOL_TRUE;
+  op.first.type = NOX_BC_OPERAND_UNUSED;
+  op.first.data.unused = 0;
+
+  op.second.unused = NOX_BOOL_TRUE;
   op.second.type = NOX_BC_OPERAND_UNUSED;
-  op.second.data.unused.unused = 0;
+  op.second.data.unused = 0;
 
   switch (n->data.unary.operand) {
     case NOX_AST_NOT:
       op.opcode = NOX_BC_NOT;
+      break;
+
+    case NOX_AST_MINUS:
+      /* Operand is minus when parser 
+      identificates a identifier before it */
+      op.opcode = NOX_BC_NEG;
       break;
 
     default: {

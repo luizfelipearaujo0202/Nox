@@ -364,6 +364,36 @@ NoxDebug_show_ast_node(
           is_last ? "    " : "│   "
       );
 
+      char buffer[24];
+
+      snprintf(
+        buffer,
+        sizeof(buffer),
+        "Is declaration: %s",
+        node->data.assignment.is_declaration
+        ? "true" : "false"
+      );
+
+      NoxDebug_tree_line(
+        caller, child_prefix,
+        "├── ",
+        buffer
+      );
+
+      snprintf(
+        buffer,
+        sizeof(buffer),
+        "Is constant: %s",
+        node->data.assignment.is_constant
+        ? "true" : "false"
+      );
+
+      NoxDebug_tree_line(
+        caller, child_prefix,
+        "├── ",
+        buffer
+      );
+
       NoxDebug_show_ast_node(
           caller,
           child_prefix,

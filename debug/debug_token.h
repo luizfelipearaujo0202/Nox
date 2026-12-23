@@ -42,6 +42,8 @@ static inline const char*
     case NOX_LITERAL:       return "LITERAL";
     case NOX_IDENTIFIER:    return "IDENTIFIER";
 
+    case NOX_CONST_MOD:     return "CONST_MOD";
+
     case NOX_DECL:          return "DECL";
     case NOX_IF:            return "IF";
     case NOX_ELSE:          return "ELSE";

@@ -68,6 +68,9 @@ struct NoxObject_AST_node {
 
     // Assignment
     struct {
+      Nox_BooleanType is_constant;
+      Nox_BooleanType is_declaration;
+
       struct NoxObject_AST_node* identifier;
       struct NoxObject_AST_node* value;
 

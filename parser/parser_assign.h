@@ -58,6 +58,28 @@ static inline NoxObject_AST_node*
     "parse_decl",
     "consuming identifier\n"
   );
+
+  Nox_BooleanType is_const = NOX_BOOL_FALSE;
+
+  NoxObject_token* mod_token =
+    NoxParser_peek(p, 0);
+
+  if (mod_token != NULL &&
+      mod_token->type == NOX_CONST_MOD) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_INFO,
+      "PARSER",
+      "parse_decl",
+      "constant detected: mod_token type=%s\n",
+      NoxDebug_show_token(mod_token)
+    );
+
+    is_const = NOX_BOOL_TRUE;
+
+    NoxParser_advance(p, 1);
+  }
+
+  // Consuming identifier
   NoxObject_AST_node* ident =
     NoxParser_parse_primary_ex(p, "identifier");
 
@@ -70,7 +92,7 @@ static inline NoxObject_AST_node*
       );
       return NULL; }
 
-  NOX_DEBUG_LOG(NOX_DEBUG_VERIFY | NOX_DEBUG_INFO,
+  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
     "PARSER",
     "parse_decl",
     "identifier=%s\n",
@@ -235,7 +257,7 @@ static inline NoxObject_AST_node*
     NOX_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "PARSER",
-      "parse_compound_assignment",
+      "parse_decl",
       "falha ao alocar value_node\n"
     );
 
@@ -261,7 +283,7 @@ static inline NoxObject_AST_node*
     NOX_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "PARSER",
-      "parse_compound_assignment",
+      "parse_decl",
       "falha ao alocar node\n"
     );
 
@@ -271,6 +293,9 @@ static inline NoxObject_AST_node*
   }
 
   node->type = NOX_AST_ASSIGNMENT;
+
+  node->data.assignment.is_constant = is_const;
+  node->data.assignment.is_declaration = NOX_BOOL_TRUE;
 
   node->data.assignment.identifier = ident;
   node->data.assignment.value = value_node;
@@ -516,6 +541,8 @@ static inline NoxObject_AST_node*
 
   node->type = NOX_AST_ASSIGNMENT;
 
+  node->data.assignment.is_declaration = NOX_BOOL_FALSE;
+
   node->data.assignment.identifier = key;
   node->data.assignment.value = value_node;
 
@@ -610,6 +637,27 @@ static inline NoxObject_AST_node*
     "parse_assignment",
     "consuming identifier\n"
   );
+
+  NoxObject_token* mod_token =
+    NoxParser_peek(p, 0);
+
+  Nox_BooleanType is_const = NOX_BOOL_FALSE;
+
+  if (mod_token != NULL && 
+      mod_token->type == NOX_CONST_MOD) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_INFO,
+      "PARSER",
+      "parse_assignment",
+      "constant detected: mod_token type=%s\n",
+      NoxDebug_show_token(mod_token)
+    );
+
+    is_const = NOX_BOOL_TRUE;
+
+    NoxParser_advance(p, 1);
+  }
+
   NoxObject_AST_node* identifier =
     NoxParser_parse_primary_ex(p, "identifier");
 
@@ -927,6 +975,9 @@ static inline NoxObject_AST_node*
   }
 
   node->type = NOX_AST_ASSIGNMENT;
+  node->data.assignment.is_declaration = NOX_BOOL_FALSE;
+  node->data.assignment.is_constant = is_const;
+
   node->data.assignment.identifier = identifier;
   node->data.assignment.value = value;
 

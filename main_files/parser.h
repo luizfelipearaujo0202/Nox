@@ -678,7 +678,10 @@ static inline NoxObject_AST_program*
 
     else if (
       NoxParser_match(p, NOX_DECL, 0) &&
-      NoxParser_match(p, NOX_IDENTIFIER, 1)
+      (
+        NoxParser_match(p, NOX_CONST_MOD, 1) ||
+        NoxParser_match(p, NOX_IDENTIFIER, 1)
+      )
     ) {
       NOX_DEBUG_LOG(
         NOX_DEBUG_TRACE,
@@ -690,13 +693,17 @@ static inline NoxObject_AST_program*
     }
 
     else if (
-      NoxParser_match(p, NOX_IDENTIFIER, 0) &&
+      ( NoxParser_match(p, NOX_CONST_MOD, 0) &&
+        NoxParser_match(p, NOX_IDENTIFIER, 1) ) ||
       (
-        NoxParser_is_assign_operator(
-          NoxParser_peek(p, 1),
-          1, 1, 1, 1, 1, 1
-        ) ||
-        NoxParser_match(p, NOX_PIPE, 1)
+        NoxParser_match(p, NOX_IDENTIFIER, 0) &&
+        (
+          NoxParser_is_assign_operator(
+            NoxParser_peek(p, 1),
+            1, 1, 1, 1, 1, 1
+          ) ||
+          NoxParser_match(p, NOX_PIPE, 1)
+        )
       )
     ) { 
       NOX_DEBUG_LOG(

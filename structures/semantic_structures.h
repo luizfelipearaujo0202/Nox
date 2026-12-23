@@ -71,6 +71,9 @@ struct {
   const NoxObject_token* name_token;
   size_t name_len;
 
+  Nox_BooleanType is_initialized;
+  Nox_BooleanType is_constant;
+
   Nox_ValueType declared_type;
   Nox_BooleanType explicit_type;
 
