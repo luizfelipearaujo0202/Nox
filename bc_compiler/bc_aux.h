@@ -49,6 +49,27 @@ NoxBCCompiler_self_evaluation(void) {
     } \
 } while (0)
 
+#define NOX_BCCOMPILER_LOOP_EVALUATE(value) \
+do { \
+  NOX_BCCOMPILER_EVALUATE(value); \
+\
+  if (NOX_BC_CTX->loop_stack == NULL) { \
+    NOX_BCCOMPILER_DEBUG_LOG( \
+      NOX_DEBUG_FATAL, \
+      "loop_stack = NULL\n" \
+    ); \
+    return (value); \
+  } \
+\
+  if (!NoxDynaArr_is_valid(NOX_BC_CTX->loop_stack)) { \
+    NOX_BCCOMPILER_DEBUG_LOG( \
+      NOX_DEBUG_FATAL, \
+      "invalid loop stack\n" \
+    ); \
+    return (value); \
+  } \
+} while (0)
+
 #define NOX_BCCOMPILER_FUNC_INIT(value, node, expected_node_type) \
   do { \
     if (!NoxBCCompiler_self_evaluation()) { \
@@ -77,6 +98,37 @@ NoxBCCompiler_self_evaluation(void) {
     } \
   } while (0)
 
+static inline NoxObject_bc_symbol*
+NoxBCCompiler_symbol_get
+(const char* identifier) {
+  NOX_BCCOMPILER_EVALUATE(NULL);
+
+  if (identifier == NULL) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "identifier = NULL\n"
+    );
+
+    return NULL;
+  }
+
+  int index = NoxDynaArr_find(
+    NOX_BC_CTX->symbols,
+    identifier
+  );
+
+  if (index == -1) {
+    return NULL;
+  }
+
+  NoxObject_bc_symbol* s =
+    *(NoxObject_bc_symbol**)
+    NoxDynaArr_get(
+      NOX_BC_CTX->symbols, index
+    );
+
+  return s;
+}
 
 static inline Nox_BooleanType
 NoxBCCompiler_symbol_push
@@ -101,6 +153,16 @@ NoxBCCompiler_symbol_push
     return NOX_BOOL_FALSE;
   }
 
+  NoxObject_bc_symbol* found =
+    NoxBCCompiler_symbol_get(s->identifier);
+
+  if (found != NULL) {
+    found->is_constant = s->is_constant;
+    found->is_initialized = s->is_initialized;
+    found->value = s->value;
+    return NOX_BOOL_TRUE;
+  }
+
   if (!NoxDynaArr_push(
     NOX_BC_CTX->symbols, 
     &s, sizeof(NoxObject_bc_symbol*)
@@ -114,38 +176,6 @@ NoxBCCompiler_symbol_push
   }
 
   return NOX_BOOL_TRUE;
-}
-
-static inline const NoxObject_bc_symbol*
-NoxBCCompiler_symbol_get
-(const char* identifier) {
-  NOX_BCCOMPILER_EVALUATE(NULL);
-
-  if (identifier == NULL) {
-    NOX_BCCOMPILER_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "identifier = NULL\n"
-    );
-
-    return NULL;
-  }
-
-  int index = NoxDynaArr_find(
-    NOX_BC_CTX->symbols,
-    identifier
-  );
-
-  if (index == -1) {
-    return NULL;
-  }
-
-  const NoxObject_bc_symbol* s =
-    *(NoxObject_bc_symbol**)
-    NoxDynaArr_get(
-      NOX_BC_CTX->symbols, index
-    );
-
-  return s;
 }
 
 

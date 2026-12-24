@@ -1427,6 +1427,7 @@ static inline NoxObject_semantic_visit_result
     target_is_fixed &&
     value_type != NOX_INVALID_VALUE &&
     value_type != NOX_NONE_VALUE &&
+    value_type != NOX_NULL_VALUE &&
     value_type != target_type
   ) {
     const NoxObject_token* err_token =
@@ -2056,6 +2057,8 @@ static inline NoxObject_semantic_visit_result
     res.eval.had_fatal = NOX_BOOL_TRUE;
     return res;
   }
+
+  res.eval.had_fatal = NOX_BOOL_FALSE;
 
   NoxObject_semantic_visit_result cond_res =
     NoxSemantic_visit(node->data.while_statement.condition);

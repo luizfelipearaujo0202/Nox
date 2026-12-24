@@ -500,8 +500,8 @@ static inline NoxObject_AST_node*
   2 | x++
        ^^
 
-  is implemented at executor, so the 
-  parser just skip it and mount the
+  is implemented at semantic analyzer, so 
+  the parser just skip it and mount the
   node correctly
   */
 
@@ -655,10 +655,15 @@ static inline NoxObject_AST_node*
   }
 
   node->type = NOX_AST_ASSIGNMENT;
+
   node->data.assignment.identifier = ident_attr;
   node->data.assignment.value = bin;
+
   node->data.assignment.explicit_type = NOX_BOOL_FALSE;
   node->data.assignment.type = NOX_NONE_VALUE;
+
+  node->data.assignment.is_constant = NOX_BOOL_FALSE;
+  node->data.assignment.is_declaration = NOX_BOOL_FALSE;
 
   // Consumes identifier and inc/dec
   NoxParser_advance(p, 2);

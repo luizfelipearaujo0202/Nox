@@ -110,9 +110,18 @@ typedef struct {
   Nox_BooleanType is_initialized;
 } NoxObject_bc_symbol;
 
+
+typedef struct {
+  size_t condition_start;
+  NoxObject_dynamic_array* handles; // size_t array
+} NoxObject_bc_loop_context;
+
+
 typedef struct {
   NoxObject_dynamic_array* data; // Instructions array
   NoxObject_dynamic_array* symbols; // symbols array
+
+  NoxObject_dynamic_array* loop_stack; // loop ctx array
 } NoxObject_bc_context;
 
 

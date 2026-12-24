@@ -542,6 +542,7 @@ static inline NoxObject_AST_node*
   node->type = NOX_AST_ASSIGNMENT;
 
   node->data.assignment.is_declaration = NOX_BOOL_FALSE;
+  node->data.assignment.is_constant = NOX_BOOL_FALSE;
 
   node->data.assignment.identifier = key;
   node->data.assignment.value = value_node;

@@ -1,7 +1,10 @@
-x = 10
+decl alvo|int|
+alvo = null
+i|int| = 0
 
-if x == 10 {
-  ok = true
-} else {
-  ok = false
+while i < 3 {
+    if i == 2 {
+        alvo = i
+    }
+    i = i + 1
 }

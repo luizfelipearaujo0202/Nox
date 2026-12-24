@@ -7,6 +7,8 @@
 #include "../aux_files/debug.h"
 
 #include "bc_aux.h"
+#include "bc_cond.h"
+#include "bc_loop_control.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -305,6 +307,15 @@ NoxBCCompiler_compile_node
 
     case NOX_AST_IF:
       return NoxBCCompiler_compile_if_statement(n);
+
+    case NOX_AST_WHILE:
+      return NoxBCCompiler_compile_while_statement(n);
+
+    case NOX_AST_BREAK:
+      return NoxBCCompiler_compile_break(n);
+
+    case NOX_AST_CONTINUE:
+      return NoxBCCompiler_compile_continue(n);
 
     default:
       NOX_BCCOMPILER_DEBUG_LOG(

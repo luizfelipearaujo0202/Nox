@@ -1622,15 +1622,14 @@ static inline NoxObject_dynamic_array*
       NoxParser_match(p, NOX_IDENTIFIER, 0) &&
       (
         NoxParser_match(p, NOX_ASSIGN, 1) ||
+        NoxParser_is_assign_operator(
+          NoxParser_peek(p, 1),
+          0, 1, 1, 1, 1, 1
+        ) ||
         NoxParser_match(p, NOX_PIPE, 1)
       )
-    ) { 
-      NOX_DEBUG_LOG(NOX_DEBUG_INFO,
-        "PARSER",
-        "parse_block",
-        "iniciando 'parse_statement'\n"
-      );
-      stmt = NoxParser_parse_assignment(p); 
+    ) {
+      stmt = NoxParser_parse_assignment(p);
     }
 
     else if (NoxParser_match(p, NOX_LITERAL, 0))

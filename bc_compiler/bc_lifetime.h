@@ -255,6 +255,30 @@ NoxBCCompiler_symbol_compare
   return NOX_BOOL_FALSE;
 }
 
+
+static inline void
+NoxBCCompiler_loop_destroy(
+  void* element
+) {
+  if (element == NULL)
+    return;
+
+  NoxObject_bc_loop_context** ptr =
+    (NoxObject_bc_loop_context**)element;
+
+  if (*ptr == NULL)
+    return;
+
+  NoxObject_bc_loop_context* loop = *ptr;
+
+  if (loop->handles != NULL)
+    NoxDynaArr_free(loop->handles);
+
+  NOX_MEM_FREE(loop);
+  loop = NULL;
+}
+
+
 static inline Nox_BooleanType
 NoxBCCompiler_context_init(void) {
   NOX_BCCOMPILER_DEBUG_LOG(
@@ -278,6 +302,29 @@ NoxBCCompiler_context_init(void) {
     return NOX_BOOL_FALSE;
   }
 
+  NoxObject_dynamic_array* loop_stack =
+    NoxDynaArr_create(
+      sizeof(NoxObject_bc_loop_context*),
+      NULL, // copy only pointer value
+      NoxBCCompiler_loop_destroy,
+      NULL
+    );
+
+  if (loop_stack == NULL) {
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "failure while creating instruction's array\n"
+    );
+
+    if (!NoxDynaArr_free(symbols)) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "cannot free symbol's array\n"
+      );
+    }
+    return NOX_BOOL_FALSE;
+  }
+
   NoxObject_dynamic_array* arr =
     NoxDynaArr_create(
       sizeof(NoxObject_bc_instr),
@@ -296,6 +343,13 @@ NoxBCCompiler_context_init(void) {
       NOX_BCCOMPILER_DEBUG_LOG(
         NOX_DEBUG_FATAL,
         "cannot free symbol's array\n"
+      );
+    }
+
+    if (!NoxDynaArr_free(loop_stack)) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "cannot free loop stack\n"
       );
     }
     return NOX_BOOL_FALSE;
@@ -323,11 +377,19 @@ NoxBCCompiler_context_init(void) {
         "cannot free symbol's array\n"
       );
     }
+
+    if (!NoxDynaArr_free(loop_stack)) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "cannot free loop stack\n"
+      );
+    }
     return NOX_BOOL_FALSE;
   }
 
   NOX_BC_CTX->data = arr;
   NOX_BC_CTX->symbols = symbols;
+  NOX_BC_CTX->loop_stack = loop_stack;
 
   NOX_BCCOMPILER_DEBUG_LOG(
     NOX_DEBUG_TRACE,
@@ -356,6 +418,15 @@ NoxBCCompiler_context_destroy(void) {
       NOX_BCCOMPILER_DEBUG_LOG(
         NOX_DEBUG_FATAL,
         "cannot free symbol's array\n"
+      );
+    }
+  }
+
+  if (NOX_BC_CTX->loop_stack != NULL) {
+    if (!NoxDynaArr_free(NOX_BC_CTX->loop_stack)) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "cannot free loop stack\n"
       );
     }
   }
