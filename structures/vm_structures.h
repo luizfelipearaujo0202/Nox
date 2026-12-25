@@ -23,8 +23,9 @@ typedef struct {
     union {
         long integer;
         double floating;
-        char* string;
+        const char* string;
         Nox_BooleanType boolean;
+        Nox_BooleanType null;
     } data;
 } NoxObject_vm_value;
 
@@ -32,6 +33,7 @@ typedef struct {
 typedef struct {
   NoxObject_scope_stack_context* scope; // scope stack
   NoxObject_dynamic_array* stack; // value stack
+  NoxObject_dynamic_array* bcs; // bytecode array; only read
 
   size_t ip; // instruction pointer
 } NoxObject_vm_context;

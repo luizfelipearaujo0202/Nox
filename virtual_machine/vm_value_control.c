@@ -1,5 +1,4 @@
 #include "../structures/vm_structures.h"
-#include "../structures/bc_structures.h"
 
 #include "vm_aux.h"
 #include "vm_control.h"
@@ -20,8 +19,8 @@ Nox_BooleanType NoxVM_push
 
   if (!NoxDynaArr_push(
     NOX_VM_CTX->stack,
-    &value,
-    sizeof(NoxObject_vm_value*)
+    value,
+    sizeof(NoxObject_vm_value)
   )) {
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,

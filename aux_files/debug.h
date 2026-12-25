@@ -6,3 +6,4 @@
 #include "../debug/debug_exec.h"
 #include "../debug/debug_semantic_analyzer.h"
 #include "../debug/debug_token.h"
+#include "../debug/debug_vm.h"

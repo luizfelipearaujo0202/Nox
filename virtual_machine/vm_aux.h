@@ -39,6 +39,24 @@ NoxVM_is_valid() {
     return NOX_BOOL_FALSE;
   }
 
+  if (NOX_VM_CTX->bcs == NULL) {
+    NOX_VM_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "context bytecode array = NULL\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  if (!NoxDynaArr_is_valid(NOX_VM_CTX->bcs)) {
+    NOX_VM_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "invalid context bytecode array\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
   if (NOX_VM_CTX->stack == NULL) {
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
@@ -57,13 +75,13 @@ NoxVM_is_valid() {
     return NOX_BOOL_FALSE;
   }
 
-  if (NOX_VM_CTX->stack->count > 0 &&
-      NOX_VM_CTX->ip >= NOX_VM_CTX->stack->count) {
+  if (NOX_VM_CTX->bcs->count > 0 &&
+      NOX_VM_CTX->ip > NOX_VM_CTX->bcs->count) {
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "invalid ip: %zu (ip) > %zu (stack count)\n",
+      "invalid ip: %zu (ip) > %zu (bytecode count)\n",
       NOX_VM_CTX->ip,
-      NOX_VM_CTX->stack->count
+      NOX_VM_CTX->bcs->count
     );
 
     return NOX_BOOL_FALSE;

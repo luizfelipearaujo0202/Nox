@@ -14,58 +14,77 @@ NoxObject_vm_context* NOX_VM_CTX = NULL;
 
 static inline Nox_BooleanType
 NoxVM_value_copier(void* dest, const void* src) {
-  if (src == NULL || dest == NULL) 
-    { return NOX_BOOL_FALSE; }
+  if (src == NULL || dest == NULL)
+    return NOX_BOOL_FALSE;
 
-  const NoxObject_vm_value* s =
-    (const NoxObject_vm_value*)src;
+  const NoxObject_vm_value* s = src;
+  NoxObject_vm_value* d = dest;
 
-  NoxObject_vm_value* d =
-    (NoxObject_vm_value*)dest;
+  *d = *s;
 
-  if (s->type != NOX_STRING_VALUE) 
-    { *d = *s; return NOX_BOOL_TRUE; }
-
-  d->type = s->type;
+  if (s->type != NOX_STRING_VALUE)
+    return NOX_BOOL_TRUE;
 
   d->data.string = NULL;
 
-  if (s->data.string == NULL) 
-    { return NOX_BOOL_FALSE; }
+  if (s->data.string == NULL)
+    return NOX_BOOL_TRUE;
 
-  char* str = (char*)NOX_MEM_ALLOC(strlen(s->data.string) + 1);
-  if (str == NULL) return NOX_BOOL_FALSE;
+  char* str = NOX_MEM_ALLOC(strlen(s->data.string) + 1);
+
+  if (str == NULL)
+    return NOX_BOOL_FALSE;
 
   strcpy(str, s->data.string);
-
   d->data.string = str;
+
   return NOX_BOOL_TRUE;
 }
 
 static inline void
 NoxVM_value_destructor(void* element) {
-  if (element == NULL) return;
+  if (element == NULL)
+    return;
 
-  NoxObject_vm_value* e =
-    (NoxObject_vm_value*)element;
+  NoxObject_vm_value* e = element;
 
   if (e->type != NOX_STRING_VALUE ||
       e->data.string == NULL)
-    { return; }
+    return;
 
-  NOX_MEM_FREE(e->data.string); 
+  NOX_MEM_FREE((void*)e->data.string);
   e->data.string = NULL;
 }
 
-Nox_BooleanType NoxVM_context_init(void) {
+Nox_BooleanType NoxVM_context_init(
+  NoxObject_dynamic_array* bcs
+) {
   NOX_VM_DEBUG_LOG(
     NOX_DEBUG_TRACE,
     "starting vm context\n"
   );
 
+  if (bcs == NULL) {
+    NOX_VM_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "bytecode array = NULL\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
+  if (!NoxDynaArr_is_valid(bcs)) {
+    NOX_VM_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "invalid bytecode array\n"
+    );
+
+    return NOX_BOOL_FALSE;
+  }
+
   NoxObject_dynamic_array* arr =
     NoxDynaArr_create(
-      sizeof(NoxObject_vm_value*),
+      sizeof(NoxObject_vm_value),
       NoxVM_value_copier,
       NoxVM_value_destructor,
       NULL
@@ -93,6 +112,35 @@ Nox_BooleanType NoxVM_context_init(void) {
     return NOX_BOOL_FALSE;
   }
 
+
+  NoxObject_hash_table* global_table =
+    NoxHashTable_create(
+      0, 0, 20, 0
+    ); // hash table constructor automatically reajusts the parameters
+
+  if (global_table == NULL) {
+    NOX_VM_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "failed to create global scope\n"
+    );
+
+    NoxScopeStack_destroy(ss_ctx);
+    NoxDynaArr_free(arr);
+    return NOX_BOOL_FALSE;
+  }
+
+  if (!NoxScopeStack_push(ss_ctx, global_table)) {
+    NOX_VM_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "failed to push global scope\n"
+    );
+
+    NoxHashTable_free(global_table);
+    NoxScopeStack_destroy(ss_ctx);
+    NoxDynaArr_free(arr);
+    return NOX_BOOL_FALSE;
+  }
+
   NOX_VM_CTX = (NoxObject_vm_context*)
     NOX_MEM_ALLOC(
       sizeof(NoxObject_vm_context)
@@ -111,6 +159,7 @@ Nox_BooleanType NoxVM_context_init(void) {
 
   NOX_VM_CTX->scope = ss_ctx;
   NOX_VM_CTX->stack = arr;
+  NOX_VM_CTX->bcs = bcs;
   NOX_VM_CTX->ip = 0;
 
   NOX_VM_DEBUG_LOG(
@@ -122,7 +171,7 @@ Nox_BooleanType NoxVM_context_init(void) {
 
 
 Nox_BooleanType NoxVM_context_destroy(void) {
-  if (NOX_VM_CTX == NULL) return NOX_BOOL_FALSE;
+  if (NOX_VM_CTX == NULL) return NOX_BOOL_TRUE;
 
   Nox_BooleanType ok = NOX_BOOL_TRUE;
 
@@ -147,5 +196,6 @@ Nox_BooleanType NoxVM_context_destroy(void) {
   }
 
   NOX_MEM_FREE(NOX_VM_CTX);
+  NOX_VM_CTX = NULL;
   return ok;
 }

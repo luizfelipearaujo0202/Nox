@@ -22,14 +22,14 @@ union {
   Nox_BooleanType v_bool;
   Nox_BooleanType v_none;
   Nox_BooleanType v_null;
-} NoxLangObject_value_data;
+} NoxLangObject_var_value_data;
 
   typedef
 struct {
   Nox_ValueType type;
   size_t ref_count;
-  NoxLangObject_value_data data;
-} NoxLangObject_value;
+  NoxLangObject_var_value_data data;
+} NoxLangObject_var_value;
 
   typedef
 struct NoxLangObject_variable {
@@ -38,10 +38,8 @@ struct NoxLangObject_variable {
   Nox_BooleanType explicit_type;
   Nox_ValueType declared_type;
 
-  NoxLangObject_value* value;
+  NoxLangObject_var_value* value;
 
-  NoxObject_token* token;
-  NoxObject_token* declaration_token;
   struct NoxLangObject_variable* next;
 } NoxLangObject_variable;
 

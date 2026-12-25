@@ -1,3 +1,4 @@
+#include "main_files/virtual_machine.h"
 #define _GNU_SOURCE // permitir strtok_r
 // main.c
 
@@ -86,6 +87,7 @@ int NoxMain_show_errors(
 
 /* Limpeza central: evita esquecer NOX_MEM_DESTROY() nos retornos iniciais. */
 static inline int NoxMain_cleanup_and_exit(int code) {
+  NoxVM_context_destroy();
   NoxBCCompiler_context_destroy();
   NOX_MEM_DESTROY();
   return code;
@@ -431,17 +433,39 @@ int main(int argc, char* argv[]) {
   NoxDebug_show_bc(NOX_BC_CTX);
 
   /* Virtual machine */
-  if (!NoxVM_context_init()) {
+  if (!NoxVM_context_init(NOX_BC_CTX->data)) {
     NOX_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "MAIN", "",
       "failed to start VM context\n"
     );
 
+    NoxError_regarray_free(context.registry);
+
+    NoxParser_program_free(parsed_program);
+    NoxFile_free(src);
+
+    NoxToken_array_free(&arr);
+
     return NoxMain_cleanup_and_exit(1);
   }
 
-  NoxVM_context_destroy();
+  if (!NoxVM_execute()) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "MAIN", "",
+      "VM failed to execute\n"
+    );
+
+    NoxError_regarray_free(context.registry);
+
+    NoxParser_program_free(parsed_program);
+    NoxFile_free(src);
+
+    NoxToken_array_free(&arr);
+
+    return NoxMain_cleanup_and_exit(1);
+  }
 
   NoxError_regarray_free(context.registry);
 

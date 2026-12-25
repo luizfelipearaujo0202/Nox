@@ -10,7 +10,7 @@ NoxObject_bc_instr* NoxVM_peek(void) {
   NoxObject_bc_instr* instr =
     (NoxObject_bc_instr*)
     NoxDynaArr_get(
-      NOX_VM_CTX->stack,
+      NOX_VM_CTX->bcs,
       NOX_VM_CTX->ip
     );
 
@@ -28,34 +28,21 @@ NoxObject_bc_instr* NoxVM_peek(void) {
 }
 
 
-NoxObject_bc_instr* NoxVM_advance(void) {
-  NOX_VM_EVALUATE(NULL);
+Nox_BooleanType NoxVM_advance(void) {
+  NOX_VM_EVALUATE(NOX_BOOL_FALSE);
 
-  if (NOX_VM_CTX->ip + 1 >= NOX_VM_CTX->stack->count) {
+  if (NOX_VM_CTX->ip >= NOX_VM_CTX->bcs->count) {
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "cannot advance: %zu (next ip) > %zu (stack count)\n",
-      NOX_VM_CTX->ip + 1,
-      NOX_VM_CTX->stack->count
+      "cannot advance beyond bytecode end\n"
     );
 
-    return NULL;
+    return NOX_BOOL_FALSE;
   }
 
   NOX_VM_CTX->ip++;
 
-  NoxObject_bc_instr* instr = NoxVM_peek();
-
-  if (instr == NULL) {
-    NOX_VM_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "propagation: instruction = NULL\n"
-    );
-
-    return NULL;
-  }
-
-  return instr;
+  return NOX_BOOL_TRUE;
 }
 
 
@@ -75,5 +62,5 @@ Nox_BooleanType NoxVM_match(Nox_BC opcode) {
 
   if (i->opcode == opcode) return NOX_BOOL_TRUE;
 
-  return NOX_BOOL_TRUE;
+  return NOX_BOOL_FALSE;
 }

@@ -299,7 +299,7 @@ static inline Nox_BooleanType
           current->next;
         NOX_MEM_FREE(current->name);
 
-        NoxLang_value_release(current->value);
+        NoxLang_var_value_release(current->value);
 
         NOX_MEM_FREE(current);
         current = next;
@@ -333,7 +333,7 @@ static inline Nox_BooleanType
         NoxLangObject_variable* next = current->next;
         NOX_MEM_FREE(current->name);
 
-        NoxLang_value_release(current->value);
+        NoxLang_var_value_release(current->value);
 
         NOX_MEM_FREE(current);
         current = next;
@@ -508,13 +508,11 @@ static inline Nox_BooleanType
 
         // Node allocation and data copy
         NoxLangObject_variable* node =
-          NoxLang_create(
+          NoxLang_var_create(
             old_current->name,
             old_current->value,
             old_current->explicit_type,
             old_current->declared_type,
-            old_current->declaration_token,
-            old_current->token,
             NULL
           );
 
@@ -536,7 +534,7 @@ static inline Nox_BooleanType
           );
 
         if (index == SIZE_MAX) {
-          NoxLang_free_single(node);
+          NoxLang_var_free_single(node);
           failed = NOX_BOOL_TRUE;
           break;
         }
@@ -557,7 +555,7 @@ static inline Nox_BooleanType
         }
 
         if (bucket_count >= new_t->max_bucket_size) {
-          NoxLang_free_single(node);
+          NoxLang_var_free_single(node);
           failed = NOX_BOOL_TRUE;
           break;
         }
@@ -661,7 +659,7 @@ static inline Nox_BooleanType
 
         // Existing name: update its value
         if (found != NULL) {
-            NoxLangObject_value* v = NoxLang_value_create(
+            NoxLangObject_var_value* v = NoxLang_var_value_create(
                 var->value->type,
                 var->value->data
             );
@@ -669,14 +667,10 @@ static inline Nox_BooleanType
             if (v == NULL)
                 return NOX_BOOL_FALSE;
 
-            NoxLang_value_release(found->value);
+            NoxLang_var_value_release(found->value);
             found->value = v;
             found->explicit_type = var->explicit_type;
             found->declared_type = var->declared_type;
-
-            if (var->explicit_type) {
-              found->token = var->token;
-            }
 
             return NOX_BOOL_TRUE;
         }
@@ -708,13 +702,11 @@ static inline Nox_BooleanType
 
     // Create new node
     NoxLangObject_variable* node =
-      NoxLang_create(
+      NoxLang_var_create(
         var->name,
         var->value,
         var->explicit_type,
         var->declared_type,
-        var->declaration_token,
-        var->token,
         NULL
       );
 
@@ -833,7 +825,7 @@ static inline Nox_BooleanType
 
     // Now 'current' is NOX_MEM_FREE, it can be
     // released
-    NoxLang_free_single(current);
+    NoxLang_var_free_single(current);
 
     return NOX_BOOL_TRUE;
 }

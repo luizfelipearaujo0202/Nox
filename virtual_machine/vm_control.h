@@ -8,7 +8,7 @@
 
 /* Auxiliar control functions */
 NoxObject_bc_instr* NoxVM_peek(void);
-NoxObject_bc_instr* NoxVM_advance(void);
+Nox_BooleanType NoxVM_advance(void);
 Nox_BooleanType NoxVM_match(Nox_BC opcode);
 
 Nox_BooleanType NoxVM_push(const NoxObject_vm_value* value);
