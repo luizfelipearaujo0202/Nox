@@ -11,10 +11,6 @@
 #include "error/error_registry.h"
 #include "error.h"
 
-#include "var/var_table.h"
-#include "var/var_scope.h"
-
-#include "structures/exec_structures.h"
 #include "structures/ast_structures.h"
 #include "structures/structures.h"
 
@@ -30,12 +26,13 @@
 #include "main_files/semantic_analyzer.h"
 #include "main_files/bc_compiler.h"
 
-#include "main_files/executor.h"
+#include "virtual_machine/vm_lifetime.h"
 
-unsigned int NOX_DEBUG_ENABLED = 0;
+unsigned int NOX_DEBUG_ENABLED = NOX_DEBUG_FATAL;
 // Master switch decided by main: -debug=... != none turns logging on.
 unsigned int NOX_DEBUG = 0;
 unsigned int NOX_DIAGNOSTIC_MODE = 0;
+int NOX_MEM_INIT_FAILED = 0;
 
 #include "aux_files/globals.h"
 
@@ -132,12 +129,10 @@ int main(int argc, char* argv[]) {
             { NOX_DEBUG_ENABLED |= NOX_DEBUG_MEMORY; }
           else if (strcmp(token, "error") == 0)
             { NOX_DEBUG_ENABLED |= NOX_DEBUG_ERROR; }
-          else if (strcmp(token, "fatal") == 0)
-            { NOX_DEBUG_ENABLED |= NOX_DEBUG_FATAL; }
           else if (strcmp(token, "draw") == 0)
             { NOX_DEBUG_ENABLED |= NOX_DEBUG_DRAW; }
           else if (strcmp(token, "none") == 0)
-            { NOX_DEBUG_ENABLED = NOX_DEBUG_NONE; }
+            { NOX_DEBUG_ENABLED |= NOX_DEBUG_NONE; }
 
           else if (strcmp(token, "help") == 0)
           {
@@ -149,8 +144,7 @@ int main(int argc, char* argv[]) {
             printf("  5. info: show only 'info' messages\n");
             printf("  6. memory: show only 'mem' messages\n");
             printf("  7. error: show only 'error' messages\n");
-            printf("  8. fatal: show only fatal error messages\n");
-            printf("  9. draw: show only drawings\n");
+            printf("  8. draw: show only drawings\n");
             printf("Can be combined like '-debug=info,verify'\n");
             return NoxMain_cleanup_and_exit(1);
           }
@@ -436,6 +430,19 @@ int main(int argc, char* argv[]) {
 
   NoxDebug_show_bc(NOX_BC_CTX);
 
+  /* Virtual machine */
+  if (!NoxVM_context_init()) {
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "MAIN", "",
+      "failed to start VM context\n"
+    );
+
+    return NoxMain_cleanup_and_exit(1);
+  }
+
+  NoxVM_context_destroy();
+
   NoxError_regarray_free(context.registry);
 
   NoxParser_program_free(parsed_program);
@@ -444,206 +451,4 @@ int main(int argc, char* argv[]) {
   NoxToken_array_free(&arr);
 
   return NoxMain_cleanup_and_exit(1);
-
-  // Execution context mounting
-  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
-    "MAIN",
-    "",
-    "Criando HashTable global (index 0)\n"
-  );
-  // Mounting execution items
-
-  /*
-  Uma única chave de 128 bits para a VM inteira,
-  gerada ANTES de qualquer tabela: assim a tabela
-  global e as tabelas de escopo embaralham nomes
-  exatamente da mesma forma.
-  */
-  uint8_t unique_hashtable_key[16];
-  NoxHashTable_gen_seed(
-    unique_hashtable_key, &context
-  );
-
-  NoxObject_hash_table* hashtable =
-      NoxHashTable_create(
-        4, 3, 10, unique_hashtable_key
-      );
-  if (hashtable == NULL) {
-    NOX_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "MAIN",
-      "",
-      "HashTable não pôde ser alocada\n"
-    );
-
-    NoxError_regarray_free(context.registry);
-
-    NoxParser_program_free(parsed_program);
-    NoxFile_free(src);
-
-    NoxToken_array_free(&arr);
-
-    return NoxMain_cleanup_and_exit(1);
-  }
-
-  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
-    "MAIN",
-    "",
-    "Criando array de HashTables\n"
-  );
-
-  NoxObject_dynamic_array* scope_stack =
-    NoxScopeStack_create();
-
-  if (scope_stack == NULL) {
-    NOX_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "MAIN",
-      "",
-      "Escopo não pôde ser alocado\n"
-    );
-
-    NoxFile_free(src);
-
-    NoxParser_program_free(parsed_program);
-    NoxError_regarray_free(context.registry);
-
-    NoxToken_array_free(&arr);
-
-    NoxHashTable_free(hashtable);
-    return NoxMain_cleanup_and_exit(1);
-  }
-
-  /*
-  Pool de tabelas vazias. O destructor libera as
-  tabelas que sobrarem no cleanup final; as que
-  forem reaproveitadas saem via detach (sem free).
-  */
-  NoxObject_dynamic_array* scope_pool =
-    NoxDynaArr_create(
-      sizeof(NoxObject_hash_table*),
-      NULL,
-      NoxScopeStack_destructor,
-      NULL
-    );
-
-  if (scope_pool == NULL) {
-    NOX_DEBUG_LOG(
-      NOX_DEBUG_FATAL, "MAIN", "",
-      "Pool de escopos não pôde ser alocado\n"
-    );
-
-    NoxFile_free(src);
-
-    NoxParser_program_free(parsed_program);
-    NoxError_regarray_free(context.registry);
-
-    NoxToken_array_free(&arr);
-
-    NoxHashTable_free(hashtable);
-    NoxDynaArr_free(scope_stack);
-    return NoxMain_cleanup_and_exit(1);
-  }
-
-  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
-    "MAIN",
-    "",
-    "Montando contexto do Executor\n"
-  );
-  NoxObject_exec_context exec_context;
-  exec_context.program = parsed_program;
-
-  exec_context.index = 0;
-  // The executor can be reajusted automatically
-  // when 'node' is null
-  exec_context.node = NULL;
-
-  exec_context.flow = NOX_FLOW_NONE;
-
-  exec_context.scope = scope_stack;
-  exec_context.table = hashtable;
-
-  exec_context.errors = &context;
-  exec_context.diagnostic = (NOX_DIAGNOSTIC_MODE)
-    ? NOX_BOOL_TRUE
-    : NOX_BOOL_FALSE;
-
-  // A mesma chave já gerada antes da tabela global
-  memcpy(
-    exec_context.unique_hashtable_key,
-    unique_hashtable_key, 16
-  );
-
-  exec_context.scope_pool = scope_pool;
-
-  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
-    "MAIN", "",
-    "Adicionando HashTable global na stack\n"
-  );
-  if (!NoxScopeStack_push(
-    &exec_context,
-    hashtable
-  )) {
-    NOX_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "MAIN",
-      "",
-      "HashTable global não pôde ser adicionada na stack\n"
-    );
-
-    NoxFile_free(src);
-
-    NoxParser_program_free(parsed_program);
-    NoxError_regarray_free(context.registry);
-
-    NoxToken_array_free(&arr);
-
-    NoxHashTable_free(hashtable);
-    NoxDynaArr_free(scope_stack);
-    NoxDynaArr_free(scope_pool);
-    return NoxMain_cleanup_and_exit(1);
-  }
-
-  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
-    "MAIN",
-    "",
-    "Executando\n"
-  );
-  int exec_failed = 0;
-  if (!NoxExec_process_all(&exec_context)) {
-    NOX_DEBUG_LOG(
-      NOX_DEBUG_FATAL,
-      "MAIN",
-      "",
-      "A execução falhou\n"
-    );
-    exec_failed = 1;
-  }
-
-  int r =
-    NoxMain_show_errors(src, exec_context.errors->registry);
-  /* Propagate execution failure without inventing success when no error was rendered. */
-  if (exec_failed && r == 0) { r = 1; }
-
-  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
-    "MAIN",
-    "",
-    "done.\n"
-  );
-
-
-  NoxFile_free(src);
-
-  NoxParser_program_free(parsed_program);
-
-  NoxToken_array_free(&arr);
-
-  NoxDynaArr_free(scope_stack);
-  NoxDynaArr_free(scope_pool);
-
-  NoxError_regarray_free(context.registry);
-
-  // Verifies the heap manually
-  NoxMem_verify();
-  return NoxMain_cleanup_and_exit(r);
 }

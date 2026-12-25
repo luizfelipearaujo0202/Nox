@@ -6,9 +6,10 @@
 
 #include "../aux_files/debug.h"
 
+#include "bc_assign.h"
 #include "bc_aux.h"
 #include "bc_cond.h"
-#include "bc_loop_control.h"
+#include "bc_flow.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -20,12 +21,6 @@ NoxBCCompiler_compile_binary(const NoxObject_AST_node* n);
 
 static inline Nox_BooleanType
 NoxBCCompiler_compile_unary(const NoxObject_AST_node* n);
-
-static inline Nox_BooleanType
-NoxBCCompiler_compile_assignment(const NoxObject_AST_node* n);
-
-static inline Nox_BooleanType
-NoxBCCompiler_compile_if_statement(const NoxObject_AST_node* n);
 
 static inline Nox_BooleanType
   NoxBCCompiler_compile_literal

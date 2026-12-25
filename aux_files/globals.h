@@ -69,7 +69,7 @@ extern unsigned int NOX_DEBUG_ENABLED;
 extern unsigned int NOX_DEBUG;
 extern unsigned int NOX_DIAGNOSTIC_MODE;
 
-static int NOX_MEM_INIT_FAILED = 0;
+extern int NOX_MEM_INIT_FAILED;
 
 // ====================
 

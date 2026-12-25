@@ -1,10 +1,3 @@
-decl alvo|int|
-alvo = null
-i|int| = 0
+x = 10
 
-while i < 3 {
-    if i == 2 {
-        alvo = i
-    }
-    i = i + 1
-}
+z = -x

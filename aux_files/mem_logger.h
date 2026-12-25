@@ -22,8 +22,8 @@
 /* ----------------------------------------------------------------------
  *  Contexto global do logger (mantém o mesmo nome e tipo)
  * ---------------------------------------------------------------------- */
-static NoxObject_memory_context* NOX_MEM_CTX = NULL;   /* ponteiro inicializado como NULL */
-static pthread_mutex_t NOX_MEM_MTX = PTHREAD_MUTEX_INITIALIZER;
+extern NoxObject_memory_context* NOX_MEM_CTX;
+extern pthread_mutex_t NOX_MEM_MTX;
 
 /* ----------------------------------------------------------------------
  *  Autopush – registra a alocação/realloc/free

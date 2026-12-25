@@ -7,7 +7,7 @@
 
 #include "../aux_files/debug.h"
 
-static NoxObject_bc_context* NOX_BC_CTX = NULL;
+extern NoxObject_bc_context* NOX_BC_CTX;
 
 #include "../bc_compiler/bc_aux.h"
 #include "../bc_compiler/bc_lifetime.h"
@@ -92,6 +92,14 @@ NoxBCCompiler_compile(const NoxObject_AST_program* p) {
 
       case NOX_AST_WHILE:
         res = NoxBCCompiler_compile_while_statement(node);
+        break;
+
+      case NOX_AST_BREAK:
+        res = NoxBCCompiler_compile_break(node);
+        break;
+
+      case NOX_AST_CONTINUE:
+        res = NoxBCCompiler_compile_continue(node);
         break;
 
       default:

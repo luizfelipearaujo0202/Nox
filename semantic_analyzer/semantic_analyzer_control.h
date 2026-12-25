@@ -79,7 +79,7 @@ NoxSemantic_symbol_create(
 ) {
   if (name_token == NULL) {
     NOX_DEBUG_LOG(
-      NOX_DEBUG_ERROR,
+      NOX_DEBUG_FATAL,
       "SEMANTIC SYMBOL",
       "create",
       "name_token = NULL\n"
@@ -96,7 +96,7 @@ NoxSemantic_symbol_create(
 
   if (s == NULL) {
     NOX_DEBUG_LOG(
-      NOX_DEBUG_ERROR,
+      NOX_DEBUG_FATAL,
       "SEMANTIC SYMBOL",
       "create",
       "falha na alocação do novo símbolo\n"
@@ -192,7 +192,7 @@ static inline NoxObject_semantic_scope*
 
   if (arr == NULL) {
     NOX_DEBUG_LOG(
-      NOX_DEBUG_ERROR,
+      NOX_DEBUG_FATAL,
       "SEMANTIC SCOPE",
       "create",
       "falha na criação do array de símbolos\n"

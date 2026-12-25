@@ -16,7 +16,7 @@
 ==========================================*/
 
 // Forward declarations ---------------
-static inline NoxObject_semantic_visit_result
+NoxObject_semantic_visit_result
   NoxSemantic_analyze_binary
   (const NoxObject_AST_node* node);
 // ------------------------------------

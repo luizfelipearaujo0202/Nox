@@ -1,5 +1,6 @@
 .gitignore
 *.sh
+build/
 nox
 /teste.nox
 /todo.md
