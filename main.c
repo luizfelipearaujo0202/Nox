@@ -96,7 +96,7 @@ static inline int NoxMain_cleanup_and_exit(int code) {
 int main(int argc, char* argv[]) {
   if (argc < 2) {
     /* Guard argv[0] in case the runtime provides argc < 1. */
-    printf("Uso: %s <arquivo.nox>\n", (argc >= 1 && argv[0] != NULL) ? argv[0] : "nox");
+    printf("Use: %s <file.nox>\n", (argc >= 1 && argv[0] != NULL) ? argv[0] : "nox");
     return 1;
   }
 
@@ -168,8 +168,8 @@ int main(int argc, char* argv[]) {
     }
   }
 
-  if (filename == NULL) {
-    fprintf(stderr, "error: file not specified\n");
+  if ((filename != NULL && strlen(filename) == 0) || filename == NULL) {
+    fprintf(stderr, "nox: error: file not specified\n");
     
     return NoxMain_cleanup_and_exit(1);
   }
@@ -177,7 +177,6 @@ int main(int argc, char* argv[]) {
   char* src = NoxFile_read(filename);
 
   if (src == NULL) {
-    fprintf(stderr, "error: error while reading file\n");
     return NoxMain_cleanup_and_exit(1);
   }
 

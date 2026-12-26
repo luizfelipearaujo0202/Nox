@@ -103,6 +103,16 @@ struct NoxObject_AST_node {
       NoxObject_dynamic_array* body; // Node* array
     } while_statement;
 
+    // For statement
+    struct {
+      NoxObject_token* for_token;
+
+      NoxObject_AST_node* initialization;
+      NoxObject_AST_node* condition;
+      NoxObject_AST_node* increment;
+
+      NoxObject_dynamic_array* body;
+    } for_statement;
 
   } data;
 } NoxObject_AST_node;

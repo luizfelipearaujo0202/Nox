@@ -680,6 +680,12 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
       t.type = NOX_WHILE;
     }
     else if (
+      t.length == 3 &&
+      strncmp(t.start, "for", (int)t.length) == 0
+    ) {
+      t.type = NOX_FOR;
+    }
+    else if (
       t.length == 6 &&
       strncmp(t.start, "return", (int)t.length) == 0
     ) {
