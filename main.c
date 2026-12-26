@@ -181,6 +181,18 @@ int main(int argc, char* argv[]) {
     return NoxMain_cleanup_and_exit(1);
   }
 
+  if (strlen(src) == 0) {
+    /* Saves processing */
+    NOX_DEBUG_LOG(
+      NOX_DEBUG_INFO,
+      "MAIN", "",
+      "empty src\n"
+    );
+
+    NOX_MEM_FREE(src);
+    return NoxMain_cleanup_and_exit(0);
+  }
+
   NoxObject_error_context context = {filename,NoxError_create_regarray()};
 
   if (context.registry == NULL)
@@ -411,15 +423,6 @@ int main(int argc, char* argv[]) {
   );
   NoxBCCompiler_context_init();
 
-  NoxObject_AST_node* node = *(NoxObject_AST_node**)NoxDynaArr_get(parsed_program->statements, 0);
-
-  NOX_DEBUG_LOG(
-    NOX_DEBUG_VERIFY,
-    "MAIN", "",
-    "node type = %s\n",
-    NoxDebug_show_ast_type(node)
-  );
-
   if (!NoxBCCompiler_compile(parsed_program))
   {
     NOX_DEBUG_LOG(
@@ -428,9 +431,25 @@ int main(int argc, char* argv[]) {
       "",
       "compilation failed\n"
     );
+
+    NoxError_regarray_free(context.registry);
+
+    NoxParser_program_free(parsed_program);
+    NoxFile_free(src);
+
+    NoxToken_array_free(&arr);
+
+    return NoxMain_cleanup_and_exit(1);
   }
 
   NoxDebug_show_bc(NOX_BC_CTX);
+
+  NoxError_regarray_free(context.registry);
+
+  NoxParser_program_free(parsed_program);
+  NoxFile_free(src);
+
+  NoxToken_array_free(&arr);
 
   /* Virtual machine */
   if (!NoxVM_context_init(NOX_BC_CTX->data)) {
@@ -439,13 +458,6 @@ int main(int argc, char* argv[]) {
       "MAIN", "",
       "failed to start VM context\n"
     );
-
-    NoxError_regarray_free(context.registry);
-
-    NoxParser_program_free(parsed_program);
-    NoxFile_free(src);
-
-    NoxToken_array_free(&arr);
 
     return NoxMain_cleanup_and_exit(1);
   }
@@ -457,22 +469,8 @@ int main(int argc, char* argv[]) {
       "VM failed to execute\n"
     );
 
-    NoxError_regarray_free(context.registry);
-
-    NoxParser_program_free(parsed_program);
-    NoxFile_free(src);
-
-    NoxToken_array_free(&arr);
-
     return NoxMain_cleanup_and_exit(1);
   }
-
-  NoxError_regarray_free(context.registry);
-
-  NoxParser_program_free(parsed_program);
-  NoxFile_free(src);
-
-  NoxToken_array_free(&arr);
 
   return NoxMain_cleanup_and_exit(1);
 }

@@ -31,8 +31,7 @@ typedef enum {
 
   // LOGIC
   NOX_BC_NOT,
-  NOX_BC_AND,
-  NOX_BC_OR,
+  // AND and OR turn into JUMP instructions
 
   // VARIABLES
   NOX_BC_LOAD,
@@ -45,6 +44,7 @@ typedef enum {
 
   // FLOW CONTROL
   NOX_BC_JUMP,
+  NOX_BC_JUMP_IF_TRUE,
   NOX_BC_JUMP_IF_FALSE
 } Nox_BC;
 
@@ -114,14 +114,14 @@ typedef struct {
 typedef struct {
   size_t condition_start;
   NoxObject_dynamic_array* handles; // size_t array
-} NoxObject_bc_loop_context;
+} NoxObject_bc_jump_context;
 
 
 typedef struct {
   NoxObject_dynamic_array* data; // Instructions array
   NoxObject_dynamic_array* symbols; // symbols array
 
-  NoxObject_dynamic_array* loop_stack; // loop ctx array
+  NoxObject_dynamic_array* jump_stack; // jump ctx array
 } NoxObject_bc_context;
 
 

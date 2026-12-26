@@ -19,7 +19,7 @@ BUILD_DIR = build
 SRC = \
 	main.c \
 \
-	main_files/semantic_analyzer.c \
+	semantic_analyzer/semantic_analyzer.c \
 \
 	aux_files/mem_logger.c \
 \

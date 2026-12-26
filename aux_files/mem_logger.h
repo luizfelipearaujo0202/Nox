@@ -7,11 +7,12 @@
  * melhorar a segurança do logger.
  */
 
-#include "../aux_files/globals.h"
-
-#ifndef NOX_MEM_LOGGER_INTERNAL
+#if !defined(NOX_MEM_LOGGER_INTERNAL) || (NOX_MEM_LOGGER_INTERNAL == 0)
+#  undef NOX_MEM_LOGGER_INTERNAL
 #  define NOX_MEM_LOGGER_INTERNAL 1
 #endif
+
+#include "../aux_files/globals.h"
 
 #include <stdlib.h>             /* malloc / free */
 #include "../structures/structures.h" /* NoxObject_memory_record   */
@@ -37,40 +38,77 @@ NoxMem_record_size(size_t size) {
 
 static inline Nox_BooleanType
 NoxMem_autopush(
-    void*  ptr,
-    size_t size,
-    const char* caller,
-    const char* func,
-    int    reg
+  void*  ptr,
+  size_t size,
+  const char* caller,
+  const char* func,
+  int    reg
 ) {
-    if (!reg) return NOX_BOOL_TRUE;   /* nada a registrar */
+  if (!reg) return NOX_BOOL_TRUE;   /* nada a registrar */
 
-    if (NOX_MEM_CTX == NULL || NOX_MEM_CTX->data == NULL)
-      { return NOX_BOOL_FALSE; }
+  if (NOX_MEM_CTX == NULL || NOX_MEM_CTX->data == NULL)
+    { return NOX_BOOL_FALSE; }
 
-    /* aloca registro em heap; será liberado pelo destructor do dynamic array */
-    NoxObject_memory_record* r = (NoxObject_memory_record*)malloc(sizeof(NoxObject_memory_record));
-    if (!r) return NOX_BOOL_FALSE;
+  /* aloca registro em heap; será liberado pelo destructor do dynamic array */
+  NoxObject_memory_record* r = (NoxObject_memory_record*)malloc(sizeof(NoxObject_memory_record));
+  if (!r) return NOX_BOOL_FALSE;
 
-    r->ptr    = ptr;
-    r->size   = NoxMem_record_size(size);
-    r->caller = caller;
-    r->func   = func;
-    r->freed  = 0;   /* ainda não liberado */
+  r->ptr    = ptr;
+  r->size   = NoxMem_record_size(size);
+  r->caller = caller;
+  r->func   = func;
+  r->freed  = 0;   /* ainda não liberado */
 
-    pthread_mutex_lock(&NOX_MEM_MTX);
-    Nox_BooleanType ok = NoxDynaArr_push(
-        NOX_MEM_CTX->data,
-        &r,                     /* armazenamos o ponteiro para o registro */
-        sizeof(NoxObject_memory_record*)
+  int ok = 1;
+
+  pthread_mutex_lock(&NOX_MEM_MTX);
+  if (NOX_MEM_CTX->data->count == NOX_MEM_CTX->data->capacity) {
+    size_t cap = 4;
+
+    if (NOX_MEM_CTX->data->capacity > SIZE_MAX / 2) 
+      { ok = 0; goto final; }
+    else cap = (NOX_MEM_CTX->data->capacity == 0)
+        ? 4
+        : NOX_MEM_CTX->data->capacity * 2;
+
+    size_t size = 0;
+    if (cap > \
+      SIZE_MAX / NOX_MEM_CTX->data->element_size) 
+      { ok = 0; goto final;  } 
+    else size =
+        cap * NOX_MEM_CTX->data->element_size;
+
+    // The allocator takes an int; a larger size_t would
+    // truncate and silently under-allocate the buffer.
+    if (size > (size_t)INT_MAX)
+      { ok = 0; goto final; }
+
+    void* data = realloc(
+        NOX_MEM_CTX->data->data,
+        size
     );
-    pthread_mutex_unlock(&NOX_MEM_MTX);
 
-    if (!ok) {
-        free(r);               /* falha ao inserir – limpa memória */
-        return NOX_BOOL_FALSE;
-    }
-    return NOX_BOOL_TRUE;
+    if (data == NULL) 
+      { ok = 0; goto final; }
+
+    NOX_MEM_CTX->data->data = data;
+    NOX_MEM_CTX->data->capacity = cap;
+  };
+
+  if (!NoxDynaArr_push(
+    NOX_MEM_CTX->data,
+    &r,
+    sizeof(NoxObject_memory_record*)
+  )) { ok = 0; goto final; }
+
+final:
+  pthread_mutex_unlock(&NOX_MEM_MTX);
+
+  if (!ok) {
+    free(r);               /* falha ao inserir – limpa memória */
+    return NOX_BOOL_FALSE;
+  }
+  return NOX_BOOL_TRUE;
 }
 
 /* ----------------------------------------------------------------------
@@ -78,40 +116,40 @@ NoxMem_autopush(
  * ---------------------------------------------------------------------- */
 static inline void
 NoxMem_free(
-    void*  ptr,
-    const char* caller,
-    int    reg
+  void*  ptr,
+  const char* caller,
+  int    reg
 ) {
-    NOX_DEBUG_LOG(
-        NOX_DEBUG_MEMORY,
-        "MEM",
-        "free",
-        "liberando %p | %s\n",
-        ptr, caller
-    );
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_MEMORY,
+    "MEM",
+    "free",
+    "liberando %p | %s\n",
+      ptr, caller
+  );
 
-    /* Guard against uninitialized logger */
-    if (!NOX_MEM_CTX || !NOX_MEM_CTX->data) {
-        free(ptr);
-        return;
-    }
-
-    if (reg && ptr) {
-        pthread_mutex_lock(&NOX_MEM_MTX);
-        /* Endereços são reaproveitados: só o registro mais recente é válido. */
-        size_t count = NOX_MEM_CTX->data->count;
-        for (size_t i = count; i > 0; --i) {
-            NoxObject_memory_record* const* pp = ( NoxObject_memory_record* const*)
-                NoxDynaArr_get(NOX_MEM_CTX->data, i - 1);
-            if (pp && *pp && !(*pp)->freed && (*pp)->ptr == ptr) {
-                (*pp)->freed = 1;
-                break;
-            }
-        }
-        pthread_mutex_unlock(&NOX_MEM_MTX);
-    }
-
+  /* Guard against uninitialized logger */
+  if (!NOX_MEM_CTX || !NOX_MEM_CTX->data) {
     free(ptr);
+    return;
+  }
+
+  if (reg && ptr) {
+    pthread_mutex_lock(&NOX_MEM_MTX);
+    /* Endereços são reaproveitados: só o registro mais recente é válido. */
+    size_t count = NOX_MEM_CTX->data->count;
+    for (size_t i = count; i > 0; --i) {
+      NoxObject_memory_record* const* pp = ( NoxObject_memory_record* const*)
+          NoxDynaArr_get(NOX_MEM_CTX->data, i - 1);
+      if (pp && *pp && !(*pp)->freed && (*pp)->ptr == ptr) {
+        (*pp)->freed = 1;
+        break;
+      }
+    }
+    pthread_mutex_unlock(&NOX_MEM_MTX);
+  }
+
+  free(ptr);
 }
 
 

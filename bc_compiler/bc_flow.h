@@ -3,17 +3,17 @@
 #include "../structures/bc_structures.h"
 #include "../structures/ast_structures.h"
 
-NoxObject_bc_loop_context*
-NoxBCCompiler_loop_top(void);
+NoxObject_bc_jump_context*
+NoxBCCompiler_jump_top(void);
 
 Nox_BooleanType
-NoxBCCompiler_loop_push(size_t condition_start);
+NoxBCCompiler_jump_push(size_t condition_start);
 
 Nox_BooleanType
-NoxBCCompiler_loop_pop(void);
+NoxBCCompiler_jump_pop(void);
 
 Nox_BooleanType
-NoxBCCompiler_loop_handle_push(size_t* handle);
+NoxBCCompiler_jump_handle_push(size_t* handle);
 
 
 
@@ -26,4 +26,4 @@ NoxBCCompiler_compile_break
 (const NoxObject_AST_node* n);
 
 Nox_BooleanType
-NoxBCCompiler_loop_patch_handles(size_t index);
+NoxBCCompiler_jump_patch_handles(size_t index);

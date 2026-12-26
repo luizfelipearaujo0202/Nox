@@ -30,15 +30,15 @@ Nox_BooleanType NoxBCCompiler_context_init(void) {
     return NOX_BOOL_FALSE;
   }
 
-  NoxObject_dynamic_array* loop_stack =
+  NoxObject_dynamic_array* jump_stack =
     NoxDynaArr_create(
-      sizeof(NoxObject_bc_loop_context*),
+      sizeof(NoxObject_bc_jump_context*),
       NULL, // copy only pointer value
-      NoxBCCompiler_loop_destroy,
+      NoxBCCompiler_jump_destroy,
       NULL
     );
 
-  if (loop_stack == NULL) {
+  if (jump_stack == NULL) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "failure while creating instruction's array\n"
@@ -74,10 +74,10 @@ Nox_BooleanType NoxBCCompiler_context_init(void) {
       );
     }
 
-    if (!NoxDynaArr_free(loop_stack)) {
+    if (!NoxDynaArr_free(jump_stack)) {
       NOX_BCCOMPILER_DEBUG_LOG(
         NOX_DEBUG_FATAL,
-        "cannot free loop stack\n"
+        "cannot free jump stack\n"
       );
     }
     return NOX_BOOL_FALSE;
@@ -106,10 +106,10 @@ Nox_BooleanType NoxBCCompiler_context_init(void) {
       );
     }
 
-    if (!NoxDynaArr_free(loop_stack)) {
+    if (!NoxDynaArr_free(jump_stack)) {
       NOX_BCCOMPILER_DEBUG_LOG(
         NOX_DEBUG_FATAL,
-        "cannot free loop stack\n"
+        "cannot free jump stack\n"
       );
     }
     return NOX_BOOL_FALSE;
@@ -117,7 +117,7 @@ Nox_BooleanType NoxBCCompiler_context_init(void) {
 
   NOX_BC_CTX->data = arr;
   NOX_BC_CTX->symbols = symbols;
-  NOX_BC_CTX->loop_stack = loop_stack;
+  NOX_BC_CTX->jump_stack = jump_stack;
 
   NOX_BCCOMPILER_DEBUG_LOG(
     NOX_DEBUG_TRACE,
@@ -149,11 +149,11 @@ void NoxBCCompiler_context_destroy(void) {
     }
   }
 
-  if (NOX_BC_CTX->loop_stack != NULL) {
-    if (!NoxDynaArr_free(NOX_BC_CTX->loop_stack)) {
+  if (NOX_BC_CTX->jump_stack != NULL) {
+    if (!NoxDynaArr_free(NOX_BC_CTX->jump_stack)) {
       NOX_BCCOMPILER_DEBUG_LOG(
         NOX_DEBUG_FATAL,
-        "cannot free loop stack\n"
+        "cannot free jump stack\n"
       );
     }
   }

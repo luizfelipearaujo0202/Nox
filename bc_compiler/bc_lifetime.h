@@ -267,25 +267,25 @@ NoxBCCompiler_symbol_compare
 
 
 static inline void
-NoxBCCompiler_loop_destroy(
+NoxBCCompiler_jump_destroy(
   void* element
 ) {
   if (element == NULL)
     return;
 
-  NoxObject_bc_loop_context** ptr =
-    (NoxObject_bc_loop_context**)element;
+  NoxObject_bc_jump_context** ptr =
+    (NoxObject_bc_jump_context**)element;
 
   if (*ptr == NULL)
     return;
 
-  NoxObject_bc_loop_context* loop = *ptr;
+  NoxObject_bc_jump_context* jump = *ptr;
 
-  if (loop->handles != NULL)
-    NoxDynaArr_free(loop->handles);
+  if (jump->handles != NULL)
+    NoxDynaArr_free(jump->handles);
 
-  NOX_MEM_FREE(loop);
-  loop = NULL;
+  NOX_MEM_FREE(jump);
+  jump = NULL;
 }
 
 

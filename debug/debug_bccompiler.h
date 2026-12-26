@@ -38,8 +38,6 @@ NoxDebug_bc_opcode_name(Nox_BC opcode) {
     case NOX_BC_LTE:            return "LTE";
 
     case NOX_BC_NOT:            return "NOT";
-    case NOX_BC_AND:            return "AND";
-    case NOX_BC_OR:             return "OR";
 
     case NOX_BC_LOAD:           return "LOAD";
     case NOX_BC_STORE:          return "STORE";
@@ -49,6 +47,7 @@ NoxDebug_bc_opcode_name(Nox_BC opcode) {
     case NOX_BC_CONST:          return "CONST";
 
     case NOX_BC_JUMP:           return "JUMP";
+    case NOX_BC_JUMP_IF_TRUE:   return "JUMP_IF_TRUE";
     case NOX_BC_JUMP_IF_FALSE:  return "JUMP_IF_FALSE";
 
     default: return "UNKNOWN_OPCODE";
@@ -60,16 +59,18 @@ NoxDebug_bc_operand_type_name(
   Nox_BCOperandType type
 ) {
   switch (type) {
-    case NOX_BC_OPERAND_UNUSED:   return "UNUSED";
+    case NOX_BC_OPERAND_UNUSED:     return "UNUSED";
 
-    case NOX_BC_OPERAND_INTEGER:  return "INTEGER";
-    case NOX_BC_OPERAND_FLOATING: return "FLOATING";
-    case NOX_BC_OPERAND_STRING:   return "STRING";
-    case NOX_BC_OPERAND_BOOL:     return "BOOL";
-    case NOX_BC_OPERAND_NULL:     return "NULL";
-    case NOX_BC_OPERAND_NONE:     return "NONE";
+    case NOX_BC_OPERAND_INTEGER:    return "INTEGER";
+    case NOX_BC_OPERAND_FLOATING:   return "FLOATING";
+    case NOX_BC_OPERAND_STRING:     return "STRING";
+    case NOX_BC_OPERAND_BOOL:       return "BOOL";
+    case NOX_BC_OPERAND_NULL:       return "NULL";
+    case NOX_BC_OPERAND_NONE:       return "NONE";
 
-    case NOX_BC_OPERAND_JUMP:     return "JUMP";
+    case NOX_BC_OPERAND_IDENTIFIER: return "IDENTIFIER";
+
+    case NOX_BC_OPERAND_JUMP:       return "JUMP";
 
     default: return "UNKNOWN_OPERAND";
   }
@@ -152,6 +153,7 @@ NoxDebug_show_bc_instr_compact(
       return;
 
     case NOX_BC_JUMP:
+    case NOX_BC_JUMP_IF_TRUE:
     case NOX_BC_JUMP_IF_FALSE:
       snprintf(buffer, sizeof(buffer), "[%zu] %s %zu",
         index, op, instr->first.data.jump.index);

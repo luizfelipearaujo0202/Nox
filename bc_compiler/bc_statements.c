@@ -678,10 +678,10 @@ NoxBCCompiler_compile_while_statement
 
   const size_t condition_start = NOX_BC_CTX->data->count;
 
-  if (!NoxBCCompiler_loop_push(condition_start)) {
+  if (!NoxBCCompiler_jump_push(condition_start)) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "propagation: cannot push loop context\n"
+      "propagation: cannot push jump context\n"
     );
 
     return NOX_BOOL_FALSE;
@@ -694,7 +694,7 @@ NoxBCCompiler_compile_while_statement
       "propagation: cannot compile condition\n"
     );
 
-    NoxBCCompiler_loop_pop();
+    NoxBCCompiler_jump_pop();
     return NOX_BOOL_FALSE;
   }
 
@@ -715,17 +715,17 @@ NoxBCCompiler_compile_while_statement
       "cannot emit initial jump if false instruction\n"
     );
 
-    NoxBCCompiler_loop_pop();
+    NoxBCCompiler_jump_pop();
     return NOX_BOOL_FALSE;
   }
 
-  if (!NoxBCCompiler_loop_handle_push(&initial_jif_handle)) {
+  if (!NoxBCCompiler_jump_handle_push(&initial_jif_handle)) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "propagation: failed to push initial jump if false handle\n"
     );
 
-    NoxBCCompiler_loop_pop();
+    NoxBCCompiler_jump_pop();
     return NOX_BOOL_FALSE;
   }
 
@@ -739,7 +739,7 @@ NoxBCCompiler_compile_while_statement
         "node %zu = NULL\n", i
       );
 
-      NoxBCCompiler_loop_pop();
+      NoxBCCompiler_jump_pop();
       return NOX_BOOL_FALSE;
     }
 
@@ -750,7 +750,7 @@ NoxBCCompiler_compile_while_statement
         i
       );
 
-      NoxBCCompiler_loop_pop();
+      NoxBCCompiler_jump_pop();
       return NOX_BOOL_FALSE;
     }
   }
@@ -773,22 +773,22 @@ NoxBCCompiler_compile_while_statement
       "cannot emit final jump instruction\n"
     );
 
-    NoxBCCompiler_loop_pop();
+    NoxBCCompiler_jump_pop();
     return NOX_BOOL_FALSE;
   }
 
   size_t final_index = NOX_BC_CTX->data->count;
-  if (!NoxBCCompiler_loop_patch_handles(final_index)) {
+  if (!NoxBCCompiler_jump_patch_handles(final_index)) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "propagation: cannot patch handles\n"
     );
 
-    NoxBCCompiler_loop_pop();
+    NoxBCCompiler_jump_pop();
     return NOX_BOOL_FALSE;
   }
 
-  NoxBCCompiler_loop_pop();
+  NoxBCCompiler_jump_pop();
   return NOX_BOOL_TRUE;
 }
 

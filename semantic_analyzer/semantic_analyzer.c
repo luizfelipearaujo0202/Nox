@@ -14,7 +14,7 @@
 /* Global context for all the analyzer */
 NoxObject_semantic_context* NOX_SEMANTIC_CTX = NULL;
 
-#include "semantic_analyzer.h"
+#include "../main_files/semantic_analyzer.h"
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -1910,6 +1910,19 @@ NoxObject_semantic_visit_result
     return res;
   }
 
+  if (!NoxDynaArr_is_valid(node->data.if_statement.then_branch)) {
+    NOX_SEMANTIC_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "invalid then branch\n"
+    );
+
+    res.data.if_statement.then_branch.had_fatal =
+      NOX_BOOL_TRUE;
+
+    res.eval.had_fatal = NOX_BOOL_TRUE;
+    return res;
+  }
+
   /* Um único escopo pros dois ramos (igual ao executor) */
   if (!NoxSemantic_scope_enter()) {
     res.eval.had_fatal = NOX_BOOL_TRUE;
@@ -1989,7 +2002,22 @@ NoxObject_semantic_visit_result
   if (node->data.if_statement.else_branch == NULL) {
     NOX_SEMANTIC_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "else_token existe mas else_branch = NULL\n"
+      "else exists but else_branch = NULL\n"
+    );
+
+    res.data.if_statement.else_branch.had_fatal =
+      NOX_BOOL_TRUE;
+
+    res.eval.had_fatal = NOX_BOOL_TRUE;
+
+    NoxSemantic_scope_leave();
+    return res;
+  }
+
+  if (!NoxDynaArr_is_valid(node->data.if_statement.else_branch)) {
+    NOX_SEMANTIC_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "invalid else_branch\n"
     );
 
     res.data.if_statement.else_branch.had_fatal =

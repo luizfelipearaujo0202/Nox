@@ -7,6 +7,7 @@
 #include "../aux_files/debug.h"
 
 #include "bc_aux.h"
+#include "bc_flow.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -49,6 +50,82 @@ NoxBCCompiler_compile_binary
   NoxObject_AST_node* right = n->data.binary.right;
 
   Nox_BooleanType left_ok = NoxBCCompiler_compile_node(left, read);
+
+  // Short-circuit
+  if (n->data.binary.op == NOX_AST_AND ||
+      n->data.binary.op == NOX_AST_OR) {
+    if (!NoxBCCompiler_jump_push(NOX_BC_CTX->data->count)) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "propagation: cannot push jump context\n"
+      );
+
+      return NOX_BOOL_FALSE;
+    }
+  }
+
+  if (n->data.binary.op == NOX_AST_AND) {
+    NoxObject_bc_instr i;
+    i.opcode = NOX_BC_JUMP_IF_FALSE;
+
+    i.first.unused = NOX_BOOL_FALSE;
+    i.first.type = NOX_BC_OPERAND_JUMP;
+    i.first.data.jump.index = 0;
+
+    i.second.unused = NOX_BOOL_TRUE;
+    i.second.type = NOX_BC_OPERAND_UNUSED;
+    i.first.data.unused = 0;
+
+    size_t instr_handle;
+
+    if (!NoxBCCompiler_emit(&i, &instr_handle)) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "failed to emit short-circuit AND jump\n"
+      );
+      return NOX_BOOL_FALSE;
+    }
+
+    if (!NoxBCCompiler_jump_handle_push(&instr_handle)) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "failed to push short-circuit AND jump handle\n"
+      );
+      return NOX_BOOL_FALSE;
+    }
+  }
+
+  else if (n->data.binary.op == NOX_AST_OR) {
+    NoxObject_bc_instr i;
+    i.opcode = NOX_BC_JUMP_IF_TRUE;
+
+    i.first.unused = NOX_BOOL_FALSE;
+    i.first.type = NOX_BC_OPERAND_JUMP;
+    i.first.data.jump.index = 0;
+
+    i.second.unused = NOX_BOOL_TRUE;
+    i.second.type = NOX_BC_OPERAND_UNUSED;
+    i.first.data.unused = 0;
+
+    size_t instr_handle;
+
+    if (!NoxBCCompiler_emit(&i, &instr_handle)) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "failed to emit short-circuit OR jump\n"
+      );
+      return NOX_BOOL_FALSE;
+    }
+
+    if (!NoxBCCompiler_jump_handle_push(&instr_handle)) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "failed to push short-circuit OR jump handle\n"
+      );
+      return NOX_BOOL_FALSE;
+    }
+  }
+
   Nox_BooleanType right_ok = NoxBCCompiler_compile_node(right, read);
 
   if (!left_ok || !right_ok) {
@@ -65,7 +142,6 @@ NoxBCCompiler_compile_binary
   }
 
   NoxObject_bc_instr op;
-  memset(&op, 0, sizeof(op));
 
   op.first.unused = NOX_BOOL_TRUE;
   op.first.type = NOX_BC_OPERAND_UNUSED;
@@ -121,11 +197,8 @@ NoxBCCompiler_compile_binary
       break;
 
     case NOX_AST_AND:
-      op.opcode = NOX_BC_AND;
-      break;
-
     case NOX_AST_OR:
-      op.opcode = NOX_BC_OR;
+      op.opcode = NOX_BC_JUMP;
       break;
 
     default: {
@@ -152,7 +225,7 @@ NoxBCCompiler_compile_binary
 
       NOX_BCCOMPILER_DEBUG_LOG(
         NOX_DEBUG_FATAL,
-        "operador não reconhecido em binary%s\n",
+        "operador não reconhecido em binary: %s\n",
         size == 0 ? "" : buffer
       );
 
@@ -160,12 +233,61 @@ NoxBCCompiler_compile_binary
     }
   }
 
+  if (op.opcode == NOX_BC_JUMP) {
+    op.first.data.jump.index = NOX_BC_CTX->data->count + 2;
+    op.first.type = NOX_BC_OPERAND_JUMP;
+    op.first.unused = NOX_BOOL_FALSE;
+  }
+
   if (!NoxBCCompiler_emit(&op, NULL)) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "falha ao emitir operador\n"
+      "failed to emit operator\n"
     );
     return NOX_BOOL_FALSE;
+  }
+
+  if ((n->data.binary.op == NOX_AST_AND ||
+      n->data.binary.op == NOX_AST_OR)) {
+    if (NOX_BC_CTX->jump_stack->count > 0) {
+      if (!NoxBCCompiler_jump_patch_handles(NOX_BC_CTX->data->count)) {
+        NOX_BCCOMPILER_DEBUG_LOG(
+          NOX_DEBUG_FATAL,
+          "failed to patch jump handles\n"
+        );
+        return NOX_BOOL_FALSE;
+      }
+
+      NoxBCCompiler_jump_pop();
+    }
+
+    NoxObject_bc_instr p;
+    p.opcode = NOX_BC_PUSH;
+
+    p.first.unused = NOX_BOOL_FALSE;
+    p.first.type = NOX_BC_OPERAND_BOOL;
+    p.first.data.boolean.value =
+      n->data.binary.op == NOX_AST_AND
+      ? NOX_BOOL_FALSE
+      : NOX_BOOL_TRUE;
+
+    NOX_BCCOMPILER_DEBUG_LOG(
+      NOX_DEBUG_INFO,
+      "logical res value=%s\n",
+      p.first.data.boolean.value ? "true" : "false"
+    );
+
+    p.second.unused = NOX_BOOL_TRUE;
+    p.second.type = NOX_BC_OPERAND_UNUSED;
+    p.second.data.unused = 0;
+
+    if (!NoxBCCompiler_emit(&p, NULL)) {
+      NOX_BCCOMPILER_DEBUG_LOG(
+        NOX_DEBUG_FATAL,
+        "failed to emit logical result\n"
+      );
+      return NOX_BOOL_FALSE;
+    }
   }
 
   return NOX_BOOL_TRUE;

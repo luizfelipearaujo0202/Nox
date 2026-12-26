@@ -10,34 +10,34 @@
 #include "bc_flow.h"
 
 /*==================================
-=======     LOOP CONTROL     =======
+=======     jump CONTROL     =======
 ==================================*/
 
-NoxObject_bc_loop_context*
-NoxBCCompiler_loop_top(void) {
-  NOX_BCCOMPILER_LOOP_EVALUATE(NULL);
+NoxObject_bc_jump_context*
+NoxBCCompiler_jump_top(void) {
+  NOX_BCCOMPILER_JUMP_EVALUATE(NULL);
 
-  if (NOX_BC_CTX->loop_stack->count == 0) {
+  if (NOX_BC_CTX->jump_stack->count == 0) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_ERROR,
-      "loop stack count = 0\n"
+      "jump stack count = 0\n"
     );
 
     return NULL;
   }
 
-  NoxObject_bc_loop_context* lc =
-    *(NoxObject_bc_loop_context**)
+  NoxObject_bc_jump_context* lc =
+    *(NoxObject_bc_jump_context**)
     NoxDynaArr_get(
-      NOX_BC_CTX->loop_stack,
-      NOX_BC_CTX->loop_stack->count - 1
+      NOX_BC_CTX->jump_stack,
+      NOX_BC_CTX->jump_stack->count - 1
     );
 
   if (lc == NULL) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "loop context %zu = NULL\n",
-      NOX_BC_CTX->loop_stack->count - 1
+      "jump context %zu = NULL\n",
+      NOX_BC_CTX->jump_stack->count - 1
     );
 
     return NULL;
@@ -48,8 +48,8 @@ NoxBCCompiler_loop_top(void) {
 
 
 Nox_BooleanType
-NoxBCCompiler_loop_push(size_t condition_start) {
-  NOX_BCCOMPILER_LOOP_EVALUATE(NOX_BOOL_FALSE);
+NoxBCCompiler_jump_push(size_t condition_start) {
+  NOX_BCCOMPILER_JUMP_EVALUATE(NOX_BOOL_FALSE);
 
   NoxObject_dynamic_array* handles =
     NoxDynaArr_create(
@@ -66,14 +66,14 @@ NoxBCCompiler_loop_push(size_t condition_start) {
     return NOX_BOOL_FALSE;
   }
 
-  NoxObject_bc_loop_context* lc =
-    (NoxObject_bc_loop_context*)
-    NOX_MEM_ALLOC(sizeof(NoxObject_bc_loop_context));
+  NoxObject_bc_jump_context* lc =
+    (NoxObject_bc_jump_context*)
+    NOX_MEM_ALLOC(sizeof(NoxObject_bc_jump_context));
 
   if (lc == NULL) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "cannot alloc new loop context\n"
+      "cannot alloc new jump context\n"
     );
 
     NoxDynaArr_free(handles);
@@ -84,15 +84,15 @@ NoxBCCompiler_loop_push(size_t condition_start) {
   lc->handles = handles;
 
   if (!NoxDynaArr_push(
-    NOX_BC_CTX->loop_stack, &lc,
-    sizeof(NoxObject_bc_loop_context*)
+    NOX_BC_CTX->jump_stack, &lc,
+    sizeof(NoxObject_bc_jump_context*)
   )) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "failed to push loop context to loop stack\n"
+      "failed to push jump context to jump stack\n"
     );
 
-    NoxBCCompiler_loop_destroy(lc);
+    NoxBCCompiler_jump_destroy(lc);
     NOX_MEM_FREE(lc);
     return NOX_BOOL_FALSE;
   }
@@ -102,25 +102,25 @@ NoxBCCompiler_loop_push(size_t condition_start) {
 
 
 Nox_BooleanType
-NoxBCCompiler_loop_pop(void) {
-  NOX_BCCOMPILER_LOOP_EVALUATE(NOX_BOOL_FALSE);
+NoxBCCompiler_jump_pop(void) {
+  NOX_BCCOMPILER_JUMP_EVALUATE(NOX_BOOL_FALSE);
 
-  if (NOX_BC_CTX->loop_stack->count == 0) {
+  if (NOX_BC_CTX->jump_stack->count == 0) {
     NOX_BCCOMPILER_DEBUG_LOG(
-      NOX_DEBUG_ERROR,
-      "loop stack count = 0\n"
+      NOX_DEBUG_FATAL,
+      "jump stack count = 0\n"
     );
 
     return NOX_BOOL_FALSE;
   }
 
   if (!NoxDynaArr_remove(
-    NOX_BC_CTX->loop_stack,
-    NOX_BC_CTX->loop_stack->count - 1
+    NOX_BC_CTX->jump_stack,
+    NOX_BC_CTX->jump_stack->count - 1
   )) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_ERROR,
-      "failed to remove loop context top\n"
+      "failed to remove jump context top\n"
     );
 
     return NOX_BOOL_FALSE;
@@ -131,7 +131,7 @@ NoxBCCompiler_loop_pop(void) {
 
 
 Nox_BooleanType
-NoxBCCompiler_loop_handle_push(size_t* handle) {
+NoxBCCompiler_jump_handle_push(size_t* handle) {
   if (handle == NULL) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
@@ -141,19 +141,19 @@ NoxBCCompiler_loop_handle_push(size_t* handle) {
     return NOX_BOOL_FALSE;
   }
 
-  NOX_BCCOMPILER_LOOP_EVALUATE(NOX_BOOL_FALSE);
+  NOX_BCCOMPILER_JUMP_EVALUATE(NOX_BOOL_FALSE);
 
-  if (NOX_BC_CTX->loop_stack->count == 0) {
+  if (NOX_BC_CTX->jump_stack->count == 0) {
     NOX_BCCOMPILER_DEBUG_LOG(
-      NOX_DEBUG_ERROR,
-      "loop stack count = 0\n"
+      NOX_DEBUG_FATAL,
+      "jump stack count = 0\n"
     );
 
     return NOX_BOOL_FALSE;
   }
 
-  NoxObject_bc_loop_context* top =
-    NoxBCCompiler_loop_top();
+  NoxObject_bc_jump_context* top =
+    NoxBCCompiler_jump_top();
 
   if (top == NULL) {
     NOX_BCCOMPILER_DEBUG_LOG(
@@ -172,7 +172,7 @@ NoxBCCompiler_loop_handle_push(size_t* handle) {
   )) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "cannot push handle to loop handles array\n"
+      "cannot push handle to jump handles array\n"
     );
 
     return NOX_BOOL_FALSE;
@@ -186,7 +186,7 @@ NoxBCCompiler_loop_handle_push(size_t* handle) {
 
 
 /*==================================
-=======   LOOP COMPILATION   =======
+=======   jump COMPILATION   =======
 ==================================*/
 
 Nox_BooleanType
@@ -197,8 +197,8 @@ NoxBCCompiler_compile_continue
     n, NOX_AST_CONTINUE
   );
 
-  NoxObject_bc_loop_context* top =
-    NoxBCCompiler_loop_top();
+  NoxObject_bc_jump_context* top =
+    NoxBCCompiler_jump_top();
 
   if (top == NULL) {
     NOX_BCCOMPILER_DEBUG_LOG(
@@ -241,8 +241,8 @@ NoxBCCompiler_compile_break
     n, NOX_AST_BREAK
   );
 
-  NoxObject_bc_loop_context* top =
-    NoxBCCompiler_loop_top();
+  NoxObject_bc_jump_context* top =
+    NoxBCCompiler_jump_top();
 
   if (top == NULL) {
     NOX_BCCOMPILER_DEBUG_LOG(
@@ -273,10 +273,10 @@ NoxBCCompiler_compile_break
     return NOX_BOOL_FALSE;
   }
 
-  if (!NoxBCCompiler_loop_handle_push(&jmp_handle)) {
+  if (!NoxBCCompiler_jump_handle_push(&jmp_handle)) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_FATAL,
-      "propagation: cannot push break jump handle in loop handle's array\n"
+      "propagation: cannot push break jump handle in jump handle's array\n"
     );
 
     return NOX_BOOL_FALSE;
@@ -287,20 +287,20 @@ NoxBCCompiler_compile_break
 
 
 Nox_BooleanType
-NoxBCCompiler_loop_patch_handles(size_t index) {
-  NOX_BCCOMPILER_LOOP_EVALUATE(NOX_BOOL_FALSE);
+NoxBCCompiler_jump_patch_handles(size_t index) {
+  NOX_BCCOMPILER_JUMP_EVALUATE(NOX_BOOL_FALSE);
   
-  if (NOX_BC_CTX->loop_stack->count == 0) {
+  if (NOX_BC_CTX->jump_stack->count == 0) {
     NOX_BCCOMPILER_DEBUG_LOG(
       NOX_DEBUG_ERROR,
-      "loop stack count = 0\n"
+      "jump stack count = 0\n"
     );
 
     return NOX_BOOL_FALSE;
   }
 
-  NoxObject_bc_loop_context* top =
-    NoxBCCompiler_loop_top();
+  NoxObject_bc_jump_context* top =
+    NoxBCCompiler_jump_top();
 
   if (top == NULL) {
     NOX_BCCOMPILER_DEBUG_LOG(
@@ -352,11 +352,13 @@ NoxBCCompiler_loop_patch_handles(size_t index) {
     }
 
     if ((instr->opcode != NOX_BC_JUMP &&
+         instr->opcode != NOX_BC_JUMP_IF_TRUE &&
          instr->opcode != NOX_BC_JUMP_IF_FALSE) ||
         instr->first.type != NOX_BC_OPERAND_JUMP) {
       NOX_BCCOMPILER_DEBUG_LOG(
         NOX_DEBUG_FATAL,
-        "invalid jump instruction\n"
+        "invalid jump instruction: opcode=%s\n",
+        NoxDebug_bc_opcode_name(instr->opcode)
       );
 
       return NOX_BOOL_FALSE;

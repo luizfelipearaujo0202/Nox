@@ -30,17 +30,19 @@ NoxVM_instr_push() {
 
   NOX_VM_DEBUG_LOG(
     NOX_DEBUG_INFO,
-    "opcode=%s | first unused=%s\n",
+    "opcode=%s | first unused=%s",
     NoxDebug_bc_opcode_name(instr->opcode),
     instr->first.unused ? "true" : "false"
   );
 
-  if (instr->opcode != NOX_BC_PUSH) {
+  if (!NoxVM_match(NOX_BC_PUSH)) {
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "opcode %s not compatible with called function\n",
       NoxDebug_bc_opcode_name(instr->opcode)
     );
+
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO, "", "", "\n");
 
     return NOX_BOOL_FALSE;
   }
@@ -51,8 +53,15 @@ NoxVM_instr_push() {
       "instruction first argument unused\n"
     );
 
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO, "", "", "\n");
     return NOX_BOOL_FALSE;
   }
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_INFO, "", "",
+    " | first type: %s\n",
+    NoxDebug_bc_operand_type_name(instr->first.type)
+  );
 
   // push operation
   NoxObject_vm_value v;
@@ -128,38 +137,54 @@ NoxVM_instr_store() {
 
   NOX_VM_DEBUG_LOG(
     NOX_DEBUG_INFO,
-    "opcode=%s | first unused=%s\n",
+    "opcode=%s | first unused=%s",
     NoxDebug_bc_opcode_name(instr->opcode),
     instr->first.unused ? "true" : "false"
   );
 
-  if (instr->opcode != NOX_BC_STORE) {
+  if (!NoxVM_match(NOX_BC_STORE)) {
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO, "", "", "\n");
+
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "opcode %s not compatible with called function\n",
       NoxDebug_bc_opcode_name(instr->opcode)
     );
-
     return NOX_BOOL_FALSE;
   }
 
   if (instr->first.unused) {
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO, "", "", "\n");
+
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "instruction first argument unused\n"
     );
-
     return NOX_BOOL_FALSE;
   }
 
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_INFO, "", "",
+    " | first type: %s",
+    NoxDebug_bc_operand_type_name(instr->first.type)
+  );
+
   if (instr->first.type != NOX_BC_OPERAND_IDENTIFIER) {
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO, "", "", "\n");
+
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "instruction first argument type != IDENTIFIER\n"
     );
-
     return NOX_BOOL_FALSE;
   }
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_INFO, "", "",
+    " | identifier: %s\n",
+    instr->first.data.identifier == NULL
+    ? "(null)" : instr->first.data.identifier
+  );
 
   if (instr->first.data.identifier == NULL) {
     NOX_VM_DEBUG_LOG(
@@ -308,12 +333,14 @@ NoxVM_instr_load() {
 
   NOX_VM_DEBUG_LOG(
     NOX_DEBUG_INFO,
-    "opcode=%s | first unused=%s\n",
+    "opcode=%s | first unused=%s",
     NoxDebug_bc_opcode_name(instr->opcode),
     instr->first.unused ? "true" : "false"
   );
 
-  if (instr->opcode != NOX_BC_LOAD) {
+  if (!NoxVM_match(NOX_BC_LOAD)) {
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO, "", "", "\n");
+
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "opcode %s not compatible with called function\n",
@@ -324,6 +351,8 @@ NoxVM_instr_load() {
   }
 
   if (instr->first.unused) {
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO, "", "", "\n");
+
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "instruction first argument unused\n"
@@ -332,7 +361,15 @@ NoxVM_instr_load() {
     return NOX_BOOL_FALSE;
   }
 
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_INFO, "", "",
+    " | first type: %s",
+    NoxDebug_bc_operand_type_name(instr->first.type)
+  );
+
   if (instr->first.type != NOX_BC_OPERAND_IDENTIFIER) {
+    NOX_DEBUG_LOG(NOX_DEBUG_INFO, "", "", "\n");
+
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "instruction first argument type != IDENTIFIER\n"
@@ -340,6 +377,13 @@ NoxVM_instr_load() {
 
     return NOX_BOOL_FALSE;
   }
+
+  NOX_DEBUG_LOG(
+    NOX_DEBUG_INFO, "", "",
+    " | identifier: %s\n",
+    instr->first.data.identifier == NULL
+    ? "(null)" : instr->first.data.identifier
+  );
 
   if (instr->first.data.identifier == NULL) {
     NOX_VM_DEBUG_LOG(

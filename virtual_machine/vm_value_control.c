@@ -72,8 +72,15 @@ Nox_BooleanType NoxVM_pop(size_t n) {
 NoxObject_vm_value* NoxVM_stack_peek(size_t offset) {
   NOX_VM_EVALUATE(NULL);
 
-  if (NOX_VM_CTX->stack->count <= offset)
-      return NULL;
+  if (NOX_VM_CTX->stack->count <= offset) {
+    NOX_VM_DEBUG_LOG(
+      NOX_DEBUG_FATAL,
+      "invalid offset: %zu (offset) <= %zu (stack count)\n",
+      offset, NOX_VM_CTX->stack->count
+    );
+
+    return NULL;
+  }
 
   size_t index = NOX_VM_CTX->stack->count - 1 - offset;
 

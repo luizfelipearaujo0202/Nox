@@ -132,7 +132,7 @@ static inline Nox_BooleanType
       start, end
     );
 
-    if (start >= end) {
+    if (start >= end - 1) {
       NOX_DEBUG_LOG(NOX_DEBUG_INFO,
         "RENDERER",
         "render_line",
@@ -375,9 +375,6 @@ static inline Nox_BooleanType
         ": NÃO EXISTEM\n"
       );
     }
-    NOX_DEBUG_LOG(NOX_DEBUG_INFO,
-      "", "","\n"
-    );
 
     NoxError_free_source(s);
     return NOX_BOOL_TRUE;

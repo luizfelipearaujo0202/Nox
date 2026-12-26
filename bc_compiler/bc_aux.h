@@ -49,22 +49,22 @@ NoxBCCompiler_self_evaluation(void) {
     } \
 } while (0)
 
-#define NOX_BCCOMPILER_LOOP_EVALUATE(value) \
+#define NOX_BCCOMPILER_JUMP_EVALUATE(value) \
 do { \
   NOX_BCCOMPILER_EVALUATE(value); \
 \
-  if (NOX_BC_CTX->loop_stack == NULL) { \
+  if (NOX_BC_CTX->jump_stack == NULL) { \
     NOX_BCCOMPILER_DEBUG_LOG( \
       NOX_DEBUG_FATAL, \
-      "loop_stack = NULL\n" \
+      "jump_stack = NULL\n" \
     ); \
     return (value); \
   } \
 \
-  if (!NoxDynaArr_is_valid(NOX_BC_CTX->loop_stack)) { \
+  if (!NoxDynaArr_is_valid(NOX_BC_CTX->jump_stack)) { \
     NOX_BCCOMPILER_DEBUG_LOG( \
       NOX_DEBUG_FATAL, \
-      "invalid loop stack\n" \
+      "invalid jump stack\n" \
     ); \
     return (value); \
   } \
