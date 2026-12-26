@@ -472,5 +472,5 @@ int main(int argc, char* argv[]) {
     return NoxMain_cleanup_and_exit(1);
   }
 
-  return NoxMain_cleanup_and_exit(1);
+  return NoxMain_cleanup_and_exit(0);
 }

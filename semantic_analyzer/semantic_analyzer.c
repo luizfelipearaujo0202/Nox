@@ -460,7 +460,7 @@ NoxObject_semantic_visit_result
           NOX_ERROR, NOX_ERROR_SEMANTIC,
           NULL,
           node->data.unary.operation->data.token->line,
-          node->data.unary.operation->data.token->column,
+          node->data.unary.operation->data.token->column ,
           node->data.unary.operation->data.token->column +
             node->data.unary.operation->data.token->length,
           "operator \"not\" requires a boolean operand, got %s",
@@ -716,6 +716,7 @@ NoxObject_semantic_visit_result
     sizeof(eval.eval)
   );
 
+  /* Default to fatal; cleared once both operands are valid. */
   eval.eval.had_fatal = NOX_BOOL_TRUE;
   eval.type = NOX_AST_BINARY;
   eval.type_inferred = NOX_INVALID_VALUE;
@@ -760,8 +761,7 @@ NoxObject_semantic_visit_result
     node->data.binary.right == NULL ? "NULL" : "ok"
   );
 
-  // Desvio lógico para AND e OR
-  // já ocorre aqui, nos visits
+  /* Visit both sides; AND/OR short-circuit is handled inside the visits. */
   const NoxObject_semantic_visit_result left_res =
     NoxSemantic_visit(node->data.binary.left);
   const NoxObject_semantic_visit_result right_res =
@@ -798,6 +798,7 @@ NoxObject_semantic_visit_result
     return eval;
   }
 
+  /* First tokens drive literal classification and diagnostic spans. */
   const NoxObject_token* left_token =
     NoxAST_get_first_token(node->data.binary.left);
   const NoxObject_token* right_token =
@@ -856,6 +857,7 @@ NoxObject_semantic_visit_result
   const Nox_ASTOperator op = 
     node->data.binary.op;
 
+  /* Comparison operators infer bool. */
   if (op == NOX_AST_EQUAL ||
       op == NOX_AST_NOT_EQUAL ||
       op == NOX_AST_LESS ||
@@ -864,7 +866,7 @@ NoxObject_semantic_visit_result
       op == NOX_AST_GREATER_EQUAL)
   { eval.type_inferred = NOX_BOOL_VALUE; }
 
-  // Desvio para comparação de strings e nulls
+  /* Classify string/null literals for the comparison-specific paths. */
   Nox_BooleanType is_left_string_or_null_literal =
   (
     node->data.binary.left->type == NOX_AST_LITERAL &&
@@ -887,6 +889,7 @@ NoxObject_semantic_visit_result
     )
   ) ? NOX_BOOL_TRUE : NOX_BOOL_FALSE;
 
+  /* Both sides are string/null literals. */
   if (is_left_string_or_null_literal &&
       is_right_string_or_null_literal) {
     eval.type_inferred = NOX_BOOL_VALUE;
@@ -1054,9 +1057,11 @@ NoxObject_semantic_visit_result
 
     return eval;
   }
+  /* At least one side is a string/null literal in a comparison. */
   else if (
-    is_left_string_or_null_literal ||
-    is_right_string_or_null_literal
+    (is_left_string_or_null_literal ||
+    is_right_string_or_null_literal) &&
+    eval.type_inferred == NOX_BOOL_VALUE
   ) {
     Nox_BooleanType is_left_value_null =
       NoxSemantic_get_type(node->data.binary.left)
@@ -1068,8 +1073,7 @@ NoxObject_semantic_visit_result
       == NOX_NULL_VALUE
       ? NOX_BOOL_TRUE : NOX_BOOL_FALSE;
 
-    eval.type_inferred = NOX_BOOL_VALUE;
-
+    /* null == null / null != null. */
     if (
       (is_left_value_null && is_right_value_null) &&
       (node->data.binary.op == NOX_AST_EQUAL ||
@@ -1099,6 +1103,7 @@ NoxObject_semantic_visit_result
         eval.eval.had_fatal = NOX_BOOL_TRUE;
       }
     }
+    /* Ordering comparisons between two nulls. */
     else if (is_left_value_null && is_right_value_null) {
       const Nox_ASTOperator op_structs[4] = {
         NOX_AST_GREATER,
@@ -1169,13 +1174,12 @@ NoxObject_semantic_visit_result
       }
     }
 
+    /* Remaining branch: string-vs-null warning. */
     else {
       const NoxObject_token* token =
         is_left_value_null
         ? right_token
         : left_token;
-
-      Nox_ValueType token_t = NOX_NONE_VALUE;
 
       NoxObject_error_note* note = NULL;
 
@@ -1233,47 +1237,23 @@ NoxObject_semantic_visit_result
             "falha ao criar nota 'declared before here'\n"
           );
         }
-
-        token_t = sr.symbol->declared_type;
       }
-
-      // Literal token -> convert LiteralType to ValueType
-      else {
-        switch(token->literal_type) {
-          case NOX_VALUE_NONE:
-            token_t = NOX_NONE_VALUE; break;
-
-          case NOX_VALUE_STRING_LITERAL:
-            token_t = NOX_STRING_VALUE; break;
-
-          case NOX_VALUE_INT_LITERAL:
-            token_t = NOX_INT_VALUE; break;
-
-          case NOX_VALUE_FLOAT_LITERAL:
-            token_t = NOX_FLOAT_VALUE; break;
-
-          case NOX_VALUE_TRUE:
-          case NOX_VALUE_FALSE:
-            token_t = NOX_BOOL_VALUE; break;
-
-          default: break;
-        }
-      }
-
 
       if (!NoxSemantic_create_error(
         NOX_WARNING, NOX_ERROR_WARNING,
         note,
         token->line, token->column,
         token->column + token->length,
-        "comparison between %s and null always evaluates to false",
-        NoxDebug_value_type_name_lower(token_t)
+        "self-comparison always evaluates to %s; did you mean %s?",
+        node->data.binary.op == NOX_AST_EQUAL ? "true" : "false",
+        node->data.binary.op == NOX_AST_EQUAL ? "true" : "false"
       )) {
         NOX_SEMANTIC_DEBUG_LOG(
           NOX_DEBUG_FATAL,
           "falha ao criar erro \
-          'comparison between '%s' and null always evaluates to false'\n",
-          NoxDebug_literal_type_name_lower(token->literal_type)
+          'self-comparison always evaluates to %s; did you mean %s?'",
+          node->data.binary.op == NOX_AST_EQUAL ? "true" : "false",
+          node->data.binary.op == NOX_AST_EQUAL ? "true" : "false"
         );
 
         NOX_SEMANTIC_CTX->had_fatal = NOX_BOOL_TRUE;
@@ -1289,6 +1269,56 @@ NoxObject_semantic_visit_result
     return eval;
   }
 
+  /* Arithmetic requires numeric operands and infers int/float. */
+  if (op == NOX_AST_PLUS ||
+      op == NOX_AST_MINUS ||
+      op == NOX_AST_MULTIPLY ||
+      op == NOX_AST_DIVIDE ||
+      op == NOX_AST_MODULE) {
+    const Nox_ValueType left_type =
+      NoxSemantic_get_type(node->data.binary.left);
+    const Nox_ValueType right_type =
+      NoxSemantic_get_type(node->data.binary.right);
+
+    if (!NoxSemantic_type_is_number(left_type) ||
+        !NoxSemantic_type_is_number(right_type)) {
+      const NoxObject_token* err_token =
+        node->data.binary.op_token != NULL
+        ? node->data.binary.op_token
+        : left_token;
+
+      if (!NoxSemantic_create_error(
+        NOX_ERROR, NOX_ERROR_TYPE,
+        NULL,
+        err_token->line,
+        err_token->column,
+        err_token->column + err_token->length,
+        "operator \"%.*s\" cannot be applied to %s and %s",
+        (int)err_token->length, err_token->start,
+        NoxDebug_value_type_name_lower(left_type),
+        NoxDebug_value_type_name_lower(right_type)
+      )) {
+        NOX_SEMANTIC_DEBUG_LOG(
+          NOX_DEBUG_FATAL,
+          "falha ao criar erro de tipo aritmético\n"
+        );
+        NOX_SEMANTIC_CTX->had_fatal = NOX_BOOL_TRUE;
+      }
+
+      // result = false
+      eval.eval.had_fatal = NOX_BOOL_TRUE;
+      return eval;
+    }
+
+    /* Modulo always yields int; other ops follow float promotion. */
+    eval.type_inferred =
+       (left_type != NOX_FLOAT_VALUE &&
+        right_type != NOX_FLOAT_VALUE)
+      ? NOX_INT_VALUE
+      : NOX_FLOAT_VALUE;
+  }
+
+  /* No fatal error: report success. */
   eval.eval.result = NOX_BOOL_TRUE;
   eval.data.binary.left.result = NOX_BOOL_TRUE;
   eval.data.binary.right.result = NOX_BOOL_TRUE;

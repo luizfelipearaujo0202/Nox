@@ -215,7 +215,7 @@ static inline Nox_BooleanType
       if (col - 1 < indent_end) {
         debug_indent++;
         // Indentação não é marcada: repete o branco original.
-        putchar(line_src[col]);
+        putchar(line_src[col - 1]);
         continue;
       }
 
@@ -247,16 +247,15 @@ static inline Nox_BooleanType
     NOX_DEBUG_LOG(NOX_DEBUG_INFO,
       "RENDERER",
       "render_line",
-      "verificando se existem notas"
+      "existem notas: %s\n",
+      (e->notes != NULL &&
+      e->notes->data != NULL &&
+      e->notes->data->count > 0) ? "true" : "false"
     );
     if (e->notes != NULL &&
         e->notes->data != NULL &&
         e->notes->data->count > 0)
     {
-      NOX_DEBUG_LOG(NOX_DEBUG_INFO,
-        "", "",
-        ": EXISTEM\n"
-      );
 
       for (size_t k = 0; k < e->notes->data->count; k++) {
         NOX_DEBUG_LOG(NOX_DEBUG_INFO,
@@ -368,12 +367,6 @@ static inline Nox_BooleanType
           }
         }
       }
-    }
-    else {
-      NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
-        "","",
-        ": NÃO EXISTEM\n"
-      );
     }
 
     NoxError_free_source(s);

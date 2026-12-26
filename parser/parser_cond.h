@@ -696,6 +696,7 @@ static inline NoxObject_AST_node*
       "'node' adicionado à 'left'\n"
     );
     left = node;
+    curr = NoxParser_peek(p, 0);
   }
 
   NOX_DEBUG_LOG(NOX_DEBUG_TRACE,
@@ -869,6 +870,7 @@ static inline NoxObject_AST_node*
       "'node' adicionado à 'left'\n"
     );
     left = node;
+    curr = NoxParser_peek(p, 0);
   }
 
   NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
