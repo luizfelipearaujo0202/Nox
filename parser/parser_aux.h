@@ -6,12 +6,119 @@
 #include "../error.h"
 
 #include "../aux_files/debug.h"
+#include "parser_control.h"
 
 #include <stdarg.h>
 
 /*
-Auxiliar functions
+--------------------------------
+-- AUXILIAR PARSING FUNCTIONS --
+--------------------------------
 */
+
+/*
+- Função: NoxParser_get_left_node
+
+- Parâmetros:
+  @p        - Informações do parser
+
+- Objetivo:
+Obter o operando esquerdo de uma expressão, já com
+o rótulo de erro "expression".
+
+- Funcionamento:
+1. Delega a NoxParser_parse_primary_ex(p,
+   "expression").
+
+- Retorno:
+  * Ponteiro para o nó AST (NoxObject_AST_node*)
+  ! NULL
+
+- Notas:
+  * É um atalho; o parsing real está em
+    NoxParser_parse_primary_ex.
+*/
+NoxObject_AST_node* NoxParser_get_left_node
+  (NoxObject_parser_info* p);
+/* -------------------------------------------- */
+
+/*
+- Função: NoxParser_get_right_node
+
+- Parâmetros:
+  @p        - Informações do parser
+
+- Objetivo:
+Obter o operando direito de uma expressão, mas só
+quando o token imediatamente anterior ao atual é
+um operador aritmético.
+
+- Funcionamento:
+1. Valida @p. Se inválido: retorna NULL.
+
+2. Verifica se @p->pos > 0 e se o token em
+   @p->pos - 1 é um operador
+   (+, -, *, / ou %).
+
+3. Se for: chama NoxParser_parse_primary_ex(p,
+   "expression") e devolve o nó.
+
+4. Senão: retorna NULL sem consumir tokens.
+
+- Retorno:
+  * Ponteiro para o nó AST (NoxObject_AST_node*)
+  ! NULL
+
+- Notas:
+  * Essa checagem evita interpretar um token solto
+    como operando quando não houve operador antes.
+  * Usada por NoxParser_parse_factor.
+*/
+NoxObject_AST_node* NoxParser_get_right_node
+  (NoxObject_parser_info* p);
+/* -------------------------------------------- */
+
+/*
+- Função: NoxParser_get_ast_operator
+
+- Parâmetros:
+  @p        - Informações do parser
+  @op       - Saída: operador AST encontrado
+
+- Objetivo:
+Traduzir o operador aritmético do token atual para
+o operador correspondente na AST.
+
+- Funcionamento:
+1. Valida @p e @op; se algum for NULL, retorna
+   NOX_BOOL_FALSE.
+
+2. Verifica se o token atual é um dos operadores
+   +, -, *, / ou %. Se não: retorna falso.
+
+3. Preenche @op:
+   PLUS -> NOX_AST_PLUS, MINUS -> NOX_AST_MINUS,
+   STAR -> NOX_AST_MULTIPLY, SLASH -> NOX_AST_DIVIDE,
+   PERCENT -> NOX_AST_MODULE.
+
+4. Retorna NOX_BOOL_TRUE.
+
+- Retorno:
+  Booleano (Nox_BooleanType)
+  * NOX_BOOL_TRUE
+  ! NOX_BOOL_FALSE
+
+- Notas:
+  * Não avança o parser; quem chama faz isso.
+  * PERCENT é traduzido como NOX_AST_MODULE.
+*/
+Nox_BooleanType NoxParser_get_ast_operator
+  ( NoxObject_parser_info* p, 
+    Nox_ASTOperator* op);
+/* -------------------------------------------- */
+
+
+/* Auxiliar functions */
 
 /*
 - Função: NoxParser_create_error
@@ -138,23 +245,8 @@ continuar a leitura.
 */
 static inline Nox_BooleanType
   NoxParser_is_info_valid(NoxObject_parser_info* p) {
-    if (p != NULL) {
-      NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
-        "PARSER",
-        "is_info_valid",
-        "p=%p | tokens=%p | pos=%zu | count%zu\n",
-        (void*)p, (void*)p->tokens, p->pos, p->count
-      );
-    }
-    return (
-      p == NULL ||
-      p->tokens == NULL ||
-      p->pos >= p->count ||
-      p->count == 0
-    )
-    ? NOX_BOOL_FALSE
-    : NOX_BOOL_TRUE;
-  }
+  return NoxParser_context_is_valid(p);
+}
 
 /*
 - Função: NoxParser_is_token_null
@@ -794,212 +886,4 @@ static inline const char*
 
   return buf;
 }
-
-/*
-- Função: NoxParser_skip_unclosed_block
-
-- Objetivo:
-Depois de registrar 'expected }', descarta o resto do
-bloco órfão (else { ... }) até o '}' que sobrou.
-Sem isso o diag reclama desse '}' como token solto.
-*/
-static inline void
-  NoxParser_skip_unclosed_block(NoxObject_parser_info* p) {
-  if (!NoxParser_is_info_valid(p))
-    { return; }
-
-  NOX_DEBUG_LOG(
-    NOX_DEBUG_TRACE,
-    "PARSER",
-    "skip_unclosed_block",
-    "iniciado"
-  );
-
-  NOX_DEBUG_LOG(NOX_DEBUG_INFO,
-    "PARSER",
-    "skip_unclosed_block",
-    " | pos=%zu",
-    p->pos
-  );
-
-  NOX_DEBUG_LOG(
-    NOX_DEBUG_TRACE | NOX_DEBUG_INFO,
-    "", "",
-    "\n"
-  );
-
-  while (
-    !NoxParser_match(p, NOX_RBRACE, 0) &&
-    !NoxParser_match(p, NOX_EOF_TOKEN, 0)
-  ) { NoxParser_advance(p, 0); }
-
-  if (NoxParser_match(p, NOX_RBRACE, 0))
-    { NoxParser_advance(p, 0); }
-
-  /*
-  Para no Nox_NEW_LINE de propósito: o sync do parse_program
-  reconhece ele e não engole a próxima instrução.
-  */
-}
 // =======================
-
-
-/*
---------------------------------
--- AUXILIAR PARSING FUNCTIONS --
---------------------------------
-*/
-
-static inline NoxObject_AST_node*
-NoxParser_parse_primary_ex(
-  NoxObject_parser_info* p,
-  const char* expected
-);
-
-/*
-- Função: NoxParser_get_left_node
-
-- Parâmetros:
-  @p        - Informações do parser
-
-- Objetivo:
-Obter o operando esquerdo de uma expressão, já com
-o rótulo de erro "expression".
-
-- Funcionamento:
-1. Delega a NoxParser_parse_primary_ex(p,
-   "expression").
-
-- Retorno:
-  * Ponteiro para o nó AST (NoxObject_AST_node*)
-  ! NULL
-
-- Notas:
-  * É um atalho; o parsing real está em
-    NoxParser_parse_primary_ex.
-*/
-static inline NoxObject_AST_node*
-  NoxParser_get_left_node(NoxObject_parser_info* p)
-  { return NoxParser_parse_primary_ex(p, "expression"); }
-
-/*
-- Função: NoxParser_get_right_node
-
-- Parâmetros:
-  @p        - Informações do parser
-
-- Objetivo:
-Obter o operando direito de uma expressão, mas só
-quando o token imediatamente anterior ao atual é
-um operador aritmético.
-
-- Funcionamento:
-1. Valida @p. Se inválido: retorna NULL.
-
-2. Verifica se @p->pos > 0 e se o token em
-   @p->pos - 1 é um operador
-   (+, -, *, / ou %).
-
-3. Se for: chama NoxParser_parse_primary_ex(p,
-   "expression") e devolve o nó.
-
-4. Senão: retorna NULL sem consumir tokens.
-
-- Retorno:
-  * Ponteiro para o nó AST (NoxObject_AST_node*)
-  ! NULL
-
-- Notas:
-  * Essa checagem evita interpretar um token solto
-    como operando quando não houve operador antes.
-  * Usada por NoxParser_parse_factor.
-*/
-static inline NoxObject_AST_node*
-  NoxParser_get_right_node(NoxObject_parser_info* p)
-  {
-    if (!NoxParser_is_info_valid(p))
-      { return NULL; }
-    if (p->pos > 0 && 
-        p->count > 0 &&
-        NoxParser_is_operator(&p->tokens[p->pos-1], 1, 1, 1, 1, 1))
-      { NOX_DEBUG_LOG(NOX_DEBUG_INFO,
-          "PARSER",
-          "parse_primary",
-          "OPERATOR; token type=%s | pos=%zu\n",
-          NoxDebug_show_token(NoxParser_peek(p, -1)),
-          p->pos
-        );
-        return NoxParser_parse_primary_ex(p, "expression"); }
-    return NULL;
-  }
-
-/*
-- Função: NoxParser_get_ast_operator
-
-- Parâmetros:
-  @p        - Informações do parser
-  @op       - Saída: operador AST encontrado
-
-- Objetivo:
-Traduzir o operador aritmético do token atual para
-o operador correspondente na AST.
-
-- Funcionamento:
-1. Valida @p e @op; se algum for NULL, retorna
-   NOX_BOOL_FALSE.
-
-2. Verifica se o token atual é um dos operadores
-   +, -, *, / ou %. Se não: retorna falso.
-
-3. Preenche @op:
-   PLUS -> NOX_AST_PLUS, MINUS -> NOX_AST_MINUS,
-   STAR -> NOX_AST_MULTIPLY, SLASH -> NOX_AST_DIVIDE,
-   PERCENT -> NOX_AST_MODULE.
-
-4. Retorna NOX_BOOL_TRUE.
-
-- Retorno:
-  Booleano (Nox_BooleanType)
-  * NOX_BOOL_TRUE
-  ! NOX_BOOL_FALSE
-
-- Notas:
-  * Não avança o parser; quem chama faz isso.
-  * PERCENT é traduzido como NOX_AST_MODULE.
-*/
-static inline Nox_BooleanType
-  NoxParser_get_ast_operator
-        ( NoxObject_parser_info* p, 
-          Nox_ASTOperator* op) {
-    NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
-      "PARSER",
-      "get_ast_operator",
-      "pos=%zu | token=%s | tipo=%s\n",
-      (p != NULL) ? p->pos : 0,
-      NoxDebug_show_token(
-        (p != NULL && p->pos < p->count)
-          ? &p->tokens[p->pos] : NULL
-      ),
-      NoxDebug_token_type_name(
-        (p != NULL && p->pos < p->count)
-          ? p->tokens[p->pos].type : NOX_EOF_TOKEN
-      )
-    );
-    if (!NoxParser_is_info_valid(p) || op == NULL) 
-      { return NOX_BOOL_FALSE; }
-
-    else if (!NoxParser_is_operator(&p->tokens[p->pos], 1, 1, 1, 1, 1))
-      { return NOX_BOOL_FALSE; }
-
-    Nox_TokenType t = p->tokens[p->pos].type;
-
-    if (t == NOX_PLUS) *op = NOX_AST_PLUS;
-    else if (t == NOX_MINUS) *op = NOX_AST_MINUS;
-    else if (t == NOX_STAR) *op = NOX_AST_MULTIPLY;
-    else if (t == NOX_SLASH) *op = NOX_AST_DIVIDE;
-    else *op = NOX_AST_MODULE;
-
-    return NOX_BOOL_TRUE;
-  }
-
-// --------------------------------
