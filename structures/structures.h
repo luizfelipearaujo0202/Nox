@@ -99,8 +99,8 @@ NOX_PIPE,   // '|'
 NOX_DECL,   // 'decl' to declare something without initial value/implementation
 NOX_IF,
 NOX_ELSE, 
-NOX_WHILE,
 NOX_FOR,
+NOX_WHILE,
 NOX_RETURN,
 
 NOX_CONST_MOD, // const modifier

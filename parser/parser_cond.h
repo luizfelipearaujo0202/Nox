@@ -5,6 +5,57 @@
 #include "../structures/ast_structures.h"
 
 /*
+- Função: NoxParser_parse_condition
+
+- Parâmetros:
+  @p        - Informações do parser
+
+- Objetivo:
+Analisar uma condição 'if' e construir um nó
+NOX_AST_IF com condição, bloco 'then' e, opcionalmente,
+ramo 'else'/'else if'.
+
+- Funcionamento:
+1. Valida @p. Se inválido: retorna NULL.
+
+2. Confirma que o token atual é IF, guarda-o em
+   $if_token e consome 'if'.
+
+3. Se o próximo token for '{', EOF ou NEW_LINE:
+   registra erro "expected expression after \"if\""
+   e retorna NULL.
+
+4. Obtém a condição com NoxParser_parse_logical_or.
+   Se NULL: retorna NULL.
+
+5. Pula NEW_LINEs e obtém o bloco 'then' com
+   NoxParser_parse_block. Se falhar: libera condition
+   e retorna NULL.
+
+6. Se encontrar ELSE:
+   - consome 'else' e pula NEW_LINEs;
+   - se vier outro IF, parseia como 'else if'
+     (recursão em parse_condition);
+   - senão, parseia bloco 'else' com parse_block.
+
+7. Aloca o nó NOX_AST_IF e preenche if_token,
+   condition, then_branch, else_branch e else_token.
+
+- Consumo de tokens:
+  - IF
+  - Tokens de NoxParser_parse_logical_or
+  - Tokens de NoxParser_parse_block
+  - (opcional) ELSE + bloco/if
+
+- Retorno:
+  * Ponteiro para o nó AST (NoxObject_AST_node*)
+  ! NULL
+*/
+NoxObject_AST_node* NoxParser_parse_condition
+  (NoxObject_parser_info* p);
+/* -------------------------------------------- */
+
+/*
 - Função: NoxParser_ast_copier
 
 - Parâmetros:

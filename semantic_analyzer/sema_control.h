@@ -3,7 +3,7 @@
 #include "../aux_files/mem_logger.h"
 #include "../aux_files/dynamic_array.h"
 
-#include "../structures/semantic_structures.h"
+#include "../structures/sema_structures.h"
 #include "../structures/structures.h"
 
 #include "../var/var.h"

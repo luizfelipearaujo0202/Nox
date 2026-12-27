@@ -35,7 +35,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     ) { p->column++; p->pos++; }
 
     /* Comentário de linha: antes era lido como SLASH e quebrava o parse;
-       agora consumimos até Nox_NEW_LINE/EOF, mantendo a quebra para o lexer. */
+       agora consumimos até NOX_NEW_LINE/EOF, mantendo a quebra para o lexer. */
     if (p->source[p->pos] == '/' &&
         p->source[p->pos + 1] == '/') {
       while (p->source[p->pos] != '\0' &&
@@ -69,6 +69,42 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
       if (p->source[p->pos] != '\0') {
         p->pos += 2;
         p->column += 2;
+      }
+      else {
+        NoxObject_token t;
+        memset(&t, 0, sizeof(t));
+
+        NoxObject_error* e =
+          NoxError_create(
+            p->filename,
+            NOX_ERROR_LEXER,
+            NOX_ERROR,
+            "unterminated \"/*\" comment",
+            p->line,
+            p->column,
+            0,
+            NULL
+        );
+
+        if (e == NULL) {
+          NOX_DEBUG_LOG(
+            NOX_DEBUG_ERROR, "LEXER",
+            "next", "criação do erro falhou\n"
+          );
+        }
+
+        else if (!NoxError_register(
+            p->errors->registry,
+            e
+          )) {
+          NOX_DEBUG_LOG(
+            NOX_DEBUG_ERROR, "LEXER",
+            "next", "criação do registro falhou\n"
+          );
+        }
+
+        NoxError_free(e);
+        return t;
       }
       continue;
     }

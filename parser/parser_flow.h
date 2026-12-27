@@ -13,53 +13,25 @@
 #include "parser_cond.h"
 
 /*
-- Função: NoxParser_parse_condition
+- Função: NoxParser_parse_jump
 
 - Parâmetros:
   @p        - Informações do parser
 
 - Objetivo:
-Analisar uma condição 'if' e construir um nó
-NOX_AST_IF com condição, bloco 'then' e, opcionalmente,
-ramo 'else'/'else if'.
+Parsear 'break'/'continue' e rejeitar uso fora de loop.
 
 - Funcionamento:
-1. Valida @p. Se inválido: retorna NULL.
-
-2. Confirma que o token atual é IF, guarda-o em
-   $if_token e consome 'if'.
-
-3. Se o próximo token for '{', EOF ou NEW_LINE:
-   registra erro "expected expression after \"if\""
-   e retorna NULL.
-
-4. Obtém a condição com NoxParser_parse_logical_or.
-   Se NULL: retorna NULL.
-
-5. Pula NEW_LINEs e obtém o bloco 'then' com
-   NoxParser_parse_block. Se falhar: libera condition
-   e retorna NULL.
-
-6. Se encontrar ELSE:
-   - consome 'else' e pula NEW_LINEs;
-   - se vier outro IF, parseia como 'else if'
-     (recursão em parse_condition);
-   - senão, parseia bloco 'else' com parse_block.
-
-7. Aloca o nó NOX_AST_IF e preenche if_token,
-   condition, then_branch, else_branch e else_token.
-
-- Consumo de tokens:
-  - IF
-  - Tokens de NoxParser_parse_logical_or
-  - Tokens de NoxParser_parse_block
-  - (opcional) ELSE + bloco/if
+1. Valida @p e lê token atual.
+2. Consome o token.
+3. Se @p->loop_depth == 0: emite erro de sintaxe e retorna NULL.
+4. Aloca nó AST_BREAK ou AST_CONTINUE com o token.
 
 - Retorno:
   * Ponteiro para o nó AST (NoxObject_AST_node*)
   ! NULL
 */
-NoxObject_AST_node* NoxParser_parse_condition
+NoxObject_AST_node* NoxParser_parse_jump
   (NoxObject_parser_info* p);
 /* -------------------------------------------- */
 
@@ -112,24 +84,73 @@ NoxObject_AST_node* NoxParser_parse_while
 /* -------------------------------------------- */
 
 /*
-- Função: NoxParser_parse_jump
+- Função: NoxParser_parse_for
 
 - Parâmetros:
   @p        - Informações do parser
 
 - Objetivo:
-Parsear 'break'/'continue' e rejeitar uso fora de loop.
+Analisar um laço 'for' e construir um nó
+NOX_AST_FOR com inicialização, condição,
+incremento e corpo.
 
 - Funcionamento:
-1. Valida @p e lê token atual.
-2. Consome o token.
-3. Se @p->loop_depth == 0: emite erro de sintaxe e retorna NULL.
-4. Aloca nó AST_BREAK ou AST_CONTINUE com o token.
+1. Valida @p. Se inválido: retorna NULL.
+
+2. Confirma que o token atual é FOR, guarda-o em
+   $for_token e consome 'for'; pula NEW_LINEs.
+
+3. Se o próximo token for '{', EOF ou NEW_LINE:
+   registra erro "expected expression after \"for\""
+   e retorna NULL.
+
+4. Valida o início da inicialização: aceita ';'
+   (init vazio) ou IDENT seguido de '|' / '=';
+   caso contrário registra erro
+   "invalid initialization in 'for' statement".
+
+5. Obtém $init com NoxParser_parse_assignment
+   (pode ser NULL) e exige ';' depois dele,
+   seguido de NoxParser_advance para consumir o ';'.
+
+6. Se o token atual não for ';', obtém $condition
+   com NoxParser_parse_logical_or; senão $condition
+   é NULL. Exige o segundo ';' e consome-o.
+
+7. Se o token atual não for '{', EOF ou NEW_LINE,
+   obtém $increment com NoxParser_parse_assignment;
+   senão $increment é NULL.
+
+8. Pula NEW_LINEs, incrementa @p->loop_depth,
+   parseia o corpo com NoxParser_parse_block e
+   decrementa @p->loop_depth.
+
+9. Aloca o nó NOX_AST_FOR e preenche for_token,
+   init, condition, increment e body.
+
+- Consumo de tokens:
+  - FOR
+  - Tokens de NoxParser_parse_assignment (init)
+  - ';'
+  - Tokens de NoxParser_parse_logical_or (condition)
+  - ';'
+  - Tokens de NoxParser_parse_assignment (increment)
+  - Tokens de NoxParser_parse_block
 
 - Retorno:
   * Ponteiro para o nó AST (NoxObject_AST_node*)
   ! NULL
+
+- Notas:
+  * init, condition e increment podem ser NULL;
+    apenas o corpo é obrigatório.
+  * loop_depth habilita 'break'/'continue' no corpo.
+  * Em caso de falha, libera os nós já obtidos
+    (init, condition, increment, body).
+  * Implementação em andamento em parser_flow.c:
+    init e condition estão feitos; increment, corpo
+    e montagem do nó ainda pendentes.
 */
-NoxObject_AST_node* NoxParser_parse_jump
+NoxObject_AST_node* NoxParser_parse_for
   (NoxObject_parser_info* p);
 /* -------------------------------------------- */

@@ -450,6 +450,13 @@ static inline void
         NoxDynaArr_free(n->data.if_statement.else_branch);
       break;
 
+    case NOX_AST_FOR:
+      NoxParser_ast_free(n->data.for_statement.init);
+      NoxParser_ast_free(n->data.for_statement.condition);
+      NoxParser_ast_free(n->data.for_statement.increment);
+      NoxDynaArr_free(n->data.for_statement.body);
+      break;
+
     case NOX_AST_WHILE:
       NoxParser_ast_free(n->data.while_statement.condition);
       if (n->data.while_statement.body)

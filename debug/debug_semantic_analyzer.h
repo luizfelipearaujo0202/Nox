@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../structures/semantic_structures.h"
+#include "../structures/sema_structures.h"
 #include "debug_ast.h"
 #include "debug_aux.h"
 #include "debug_exec.h"

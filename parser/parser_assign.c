@@ -694,9 +694,8 @@ NoxObject_AST_node* NoxParser_parse_assignment
       NOX_PIPE,
       "expected \"|\""
     )) { NoxParser_ast_free(identifier); return NULL; }
-    else {
-      NoxParser_advance(p, 1);
-    }
+
+    NoxParser_advance(p, 1);
   }
 
   NoxParser_jump_newlines(p);

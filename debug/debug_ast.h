@@ -13,11 +13,16 @@ static inline const char*
   switch(n->type) {
     case NOX_AST_LITERAL:     return "AST_LITERAL";
     case NOX_AST_IDENTIFIER:  return "AST_IDENTIFIER";
+
     case NOX_AST_UNARY:       return "AST_UNARY";
     case NOX_AST_BINARY:      return "AST_BINARY";
-    case NOX_AST_BLOCK:       return "AST_BLOCK";
+
     case NOX_AST_ASSIGNMENT:  return "AST_ASSIGNMENT";
+
     case NOX_AST_IF:          return "AST_IF";
+    case NOX_AST_BLOCK:       return "AST_BLOCK";
+
+    case NOX_AST_FOR:         return "FOR";
     case NOX_AST_WHILE:       return "AST_WHILE";
     case NOX_AST_BREAK:       return "AST_BREAK";
     case NOX_AST_CONTINUE:    return "AST_CONTINUE";
@@ -53,11 +58,16 @@ NoxDebug_ast_type_name(Nox_ASTNodeType type) {
   switch (type) {
     case NOX_AST_LITERAL:     return "LITERAL";
     case NOX_AST_IDENTIFIER:  return "IDENTIFIER";
+
     case NOX_AST_BINARY:      return "BINARY";
-    case NOX_AST_BLOCK:       return "BLOCK";
     case NOX_AST_UNARY:       return "UNARY";
+
     case NOX_AST_ASSIGNMENT:  return "ASSIGNMENT";
+    
     case NOX_AST_IF:          return "IF";
+    case NOX_AST_BLOCK:       return "BLOCK";
+
+    case NOX_AST_FOR:         return "FOR";
     case NOX_AST_WHILE:       return "WHILE";
     case NOX_AST_CONTINUE:    return "CONTINUE";
     case NOX_AST_BREAK:       return "BREAK";
@@ -354,7 +364,9 @@ NoxDebug_show_ast_node(
         node->data.block.statements,
         depth + 1
       );
-    } break;
+
+      break;
+    }
 
     case NOX_AST_ASSIGNMENT: {
       snprintf(
@@ -453,7 +465,6 @@ NoxDebug_show_ast_node(
       break;
     }
 
-
     case NOX_AST_IF: {
         snprintf(
             child_prefix, sizeof(child_prefix),
@@ -491,6 +502,206 @@ NoxDebug_show_ast_node(
         );
 
         break;
+    }
+
+    case NOX_AST_FOR: {
+      snprintf(
+        child_prefix, sizeof(child_prefix),
+        "%s%s",
+        prefix,
+        is_last ? "    " : "│   "
+      );
+
+      // ---- FOR TOKEN ----
+      const NoxObject_token* token =
+        node->data.for_statement.for_token;
+
+      NoxDebug_tree_line(
+        caller, child_prefix,
+        "├── ",
+        "For Token"
+      );
+
+      if (token == NULL) {
+        NoxDebug_tree_line(
+          caller, child_prefix,
+          "│   └── ",
+          "NULL_TOKEN"
+        );
+      }
+      else {
+        snprintf(
+          buffer, sizeof(buffer),
+          "Tipo: %s",
+          NoxDebug_show_token(token)
+        );
+
+        NoxDebug_tree_line(
+          caller, child_prefix,
+          "│   ├── ",
+          buffer
+        );
+
+        snprintf(
+          buffer, sizeof(buffer),
+          "Lexema: \"%.*s\"",
+          (int)token->length,
+          token->start ? token->start : ""
+        );
+
+        NoxDebug_tree_line(
+          caller, child_prefix,
+          "│   ├── ",
+          buffer
+        );
+
+        snprintf(
+          buffer, sizeof(buffer),
+          "Linha: %zu | Coluna: %zu",
+          token->line,
+          token->column
+        );
+
+        NoxDebug_tree_line(
+          caller, child_prefix,
+          "│   └── ",
+          buffer
+        );
+      }
+
+      // ---- INITIALIZATION ----
+      NoxDebug_show_ast_node(
+        caller,
+        child_prefix,
+        "├── ",
+        0,
+        "Initialization",
+        node->data.for_statement.init,
+        depth + 1
+      );
+
+      // ---- CONDITION ----
+      NoxDebug_show_ast_node(
+        caller,
+        child_prefix,
+        "├── ",
+        0,
+        "Condition",
+        node->data.for_statement.condition,
+        depth + 1
+      );
+
+      // ---- INCREMENT ----
+      NoxDebug_show_ast_node(
+        caller,
+        child_prefix,
+        "├── ",
+        0,
+        "Increment",
+        node->data.for_statement.increment,
+        depth + 1
+      );
+
+      // ---- BODY ----
+      NoxDebug_show_ast_array(
+        caller,
+        child_prefix,
+        "└── ",
+        "Body",
+        node->data.for_statement.body,
+        depth + 1
+      );
+
+      break;
+    }
+
+    case NOX_AST_WHILE: {
+      snprintf(
+        child_prefix, sizeof(child_prefix),
+        "%s%s",
+        prefix,
+        is_last ? "    " : "│   "
+      );
+
+      // ---- WHILE TOKEN ----
+      const NoxObject_token* token =
+        node->data.while_statement.while_token;
+
+      NoxDebug_tree_line(
+        caller, child_prefix,
+        "├── ",
+        "While Token"
+      );
+
+      if (token == NULL) {
+        NoxDebug_tree_line(
+          caller, child_prefix,
+          "│   └── ",
+          "NULL_TOKEN"
+        );
+      }
+      else {
+        snprintf(
+          buffer, sizeof(buffer),
+          "Tipo: %s",
+          NoxDebug_show_token(token)
+        );
+
+        NoxDebug_tree_line(
+          caller, child_prefix,
+          "│   ├── ",
+          buffer
+        );
+
+        snprintf(
+          buffer, sizeof(buffer),
+          "Lexema: \"%.*s\"",
+          (int)token->length,
+          token->start ? token->start : ""
+        );
+
+        NoxDebug_tree_line(
+          caller, child_prefix,
+          "│   ├── ",
+          buffer
+        );
+
+        snprintf(
+          buffer, sizeof(buffer),
+          "Linha: %zu | Coluna: %zu",
+          token->line,
+          token->column
+        );
+
+        NoxDebug_tree_line(
+          caller, child_prefix,
+          "│   └── ",
+          buffer
+        );
+      }
+
+      // ---- CONDITION ----
+      NoxDebug_show_ast_node(
+        caller,
+        child_prefix,
+        "├── ",
+        0,
+        "Condition",
+        node->data.while_statement.condition,
+        depth + 1
+      );
+
+      // ---- BODY ----
+      NoxDebug_show_ast_array(
+        caller,
+        child_prefix,
+        "└── ",
+        "Body",
+        node->data.while_statement.body,
+        depth + 1
+      );
+
+      break;
     }
 
     default:

@@ -305,6 +305,17 @@ static inline NoxObject_AST_program*
       node = NoxParser_parse_block_node(p);
     }
 
+    else if (p->tokens[p->pos].type == NOX_FOR) {
+      NOX_DEBUG_LOG(
+        NOX_DEBUG_TRACE,
+        "PARSER",
+        "parse_program",
+        "iniciando 'parse_while'\n"
+      );
+
+      node = NoxParser_parse_for(p);
+    }
+
     else if (p->tokens[p->pos].type == NOX_WHILE) {
       NOX_DEBUG_LOG(
         NOX_DEBUG_TRACE,

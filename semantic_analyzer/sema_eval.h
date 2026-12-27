@@ -3,10 +3,10 @@
 #include "../error/error_structures.h"
 
 #include "../structures/ast_structures.h"
-#include "../structures/semantic_structures.h"
+#include "../structures/sema_structures.h"
 #include "../structures/structures.h"
 
-#include "semantic_analyzer_aux.h"
+#include "sema_aux.h"
 
 #include "../aux_files/debug.h"
 #include "../aux_files/globals.h"

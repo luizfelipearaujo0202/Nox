@@ -47,6 +47,7 @@ static inline const char*
     case NOX_DECL:          return "DECL";
     case NOX_IF:            return "IF";
     case NOX_ELSE:          return "ELSE";
+    case NOX_FOR:           return "FOR";
     case NOX_WHILE:         return "WHILE";
     case NOX_RETURN:        return "RETURN";
 

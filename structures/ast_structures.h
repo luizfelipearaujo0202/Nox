@@ -17,6 +17,7 @@ NOX_AST_ASSIGNMENT,
 
 NOX_AST_BLOCK,
 NOX_AST_IF,
+NOX_AST_FOR,
 NOX_AST_WHILE,
 
 NOX_AST_BREAK,
@@ -107,11 +108,11 @@ struct NoxObject_AST_node {
     struct {
       NoxObject_token* for_token;
 
-      NoxObject_AST_node* initialization;
-      NoxObject_AST_node* condition;
-      NoxObject_AST_node* increment;
+      struct NoxObject_AST_node* init;
+      struct NoxObject_AST_node* condition;
+      struct NoxObject_AST_node* increment;
 
-      NoxObject_dynamic_array* body;
+      NoxObject_dynamic_array* body; // Node* array
     } for_statement;
 
   } data;

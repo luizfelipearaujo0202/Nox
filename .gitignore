@@ -2,6 +2,6 @@
 *.sh
 build/
 nox
-/teste.nox
-/todo.md
-/.clangd
+teste.nox
+todo.md
+.clangd

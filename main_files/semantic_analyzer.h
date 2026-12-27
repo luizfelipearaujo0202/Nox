@@ -8,11 +8,11 @@
 
 #include "../structures/ast_structures.h"
 #include "../structures/structures.h"
-#include "../structures/semantic_structures.h"
+#include "../structures/sema_structures.h"
 
-#include "../semantic_analyzer/semantic_analyzer_aux.h"
-#include "../semantic_analyzer/semantic_analyzer_control.h"
-#include "../semantic_analyzer/semantic_analyzer_eval.h"
+#include "../semantic_analyzer/sema_aux.h"
+#include "../semantic_analyzer/sema_control.h"
+#include "../semantic_analyzer/sema_eval.h"
 
 #include "../var/var.h"
 
@@ -223,6 +223,8 @@ static inline NoxObject_semantic_visit_result
       );
       return NoxSemantic_analyze_while_statement(node);
     }
+
+    default: break;
   }
 
   NOX_SEMANTIC_DEBUG_LOG(

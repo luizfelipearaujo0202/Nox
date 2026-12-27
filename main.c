@@ -6,6 +6,14 @@
 #include <string.h>
 #include <stdio.h>
 
+unsigned int NOX_DEBUG_ENABLED = NOX_DEBUG_FATAL;
+// Master switch decided by main: -debug=... != none turns logging on.
+unsigned int NOX_DEBUG = 0;
+unsigned int NOX_DIAGNOSTIC_MODE = 0;
+int NOX_MEM_INIT_FAILED = 0;
+
+#include "aux_files/globals.h"
+
 #include "aux_files/mem_logger.h"
 
 #include "error/error_structures.h"
@@ -28,14 +36,6 @@
 #include "main_files/bc_compiler.h"
 
 #include "virtual_machine/vm_lifetime.h"
-
-unsigned int NOX_DEBUG_ENABLED = NOX_DEBUG_FATAL;
-// Master switch decided by main: -debug=... != none turns logging on.
-unsigned int NOX_DEBUG = 0;
-unsigned int NOX_DIAGNOSTIC_MODE = 0;
-int NOX_MEM_INIT_FAILED = 0;
-
-#include "aux_files/globals.h"
 
 // Helper to show errors
 int NoxMain_show_errors(
@@ -410,6 +410,9 @@ int main(int argc, char* argv[]) {
 
     return NoxMain_cleanup_and_exit(1);
   }
+
+  /* Render non-fatal diagnostics (warnings) and continue. */
+  NoxMain_show_errors(src, context.registry);
 
   /* O executor não usa o contexto do analisador. */
   NoxSemantic_context_destroy();
