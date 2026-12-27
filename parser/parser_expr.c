@@ -52,7 +52,7 @@ Nox_BooleanType NoxParser_get_ast_operator
     ),
     NoxDebug_token_type_name(
       (p != NULL && p->pos < p->count)
-        ? p->tokens[p->pos].type : NOX_EOF_TOKEN
+        ? p->tokens[p->pos].type : NOX_TOKEN_EOF
     )
   );
   if (!NoxParser_is_info_valid(p) || op == NULL) 
@@ -63,11 +63,11 @@ Nox_BooleanType NoxParser_get_ast_operator
 
   Nox_TokenType t = p->tokens[p->pos].type;
 
-  if (t == NOX_PLUS) *op = NOX_AST_PLUS;
-  else if (t == NOX_MINUS) *op = NOX_AST_MINUS;
-  else if (t == NOX_STAR) *op = NOX_AST_MULTIPLY;
-  else if (t == NOX_SLASH) *op = NOX_AST_DIVIDE;
-  else *op = NOX_AST_MODULE;
+  if (t == NOX_TOKEN_PLUS) *op = NOX_AST_OP_PLUS;
+  else if (t == NOX_TOKEN_MINUS) *op = NOX_AST_OP_MINUS;
+  else if (t == NOX_TOKEN_STAR) *op = NOX_AST_OP_MULTIPLY;
+  else if (t == NOX_TOKEN_SLASH) *op = NOX_AST_OP_DIVIDE;
+  else *op = NOX_AST_OP_MODULE;
 
   return NOX_BOOL_TRUE;
 }
@@ -145,18 +145,18 @@ NoxObject_AST_node*
       p->pos
     );
 
-    if (current->type == NOX_LITERAL) {
+    if (current->type == NOX_TOKEN_LITERAL) {
       // literal value
       node->type = NOX_AST_LITERAL;
     }
-    else if (current->type == NOX_IDENTIFIER) {
+    else if (current->type == NOX_TOKEN_IDENTIFIER) {
       // variable
       node->type = NOX_AST_IDENTIFIER;
     }
-    else if (current->type == NOX_IF) {
+    else if (current->type == NOX_TOKEN_IF) {
       // condition
       NOX_MEM_FREE(node);
-      node = NoxParser_parse_condition(p);
+      node = NoxParser_parse_if(p);
       NOX_DEBUG_LOG(
         NOX_DEBUG_TRACE,
         "PARSER",
@@ -189,7 +189,7 @@ NoxObject_AST_node*
 
       return node;
     }
-    else if (current->type == NOX_WHILE) {
+    else if (current->type == NOX_TOKEN_WHILE) {
       // while statement
       NOX_MEM_FREE(node);
       node = NoxParser_parse_while(p);
@@ -226,7 +226,7 @@ NoxObject_AST_node*
 
       return node;
     }
-    else if (current->type == NOX_LPAREN) {
+    else if (current->type == NOX_TOKEN_LPAREN) {
       // '('
       current = NoxParser_advance(p, 0);
       NOX_MEM_FREE(node);
@@ -275,7 +275,7 @@ NoxObject_AST_node*
       // Token esperado: ')'
       else if (!NoxParser_expect(
           p,
-          NOX_RPAREN,
+          NOX_TOKEN_RPAREN,
           "'(' not closed"
         )) {
         NOX_DEBUG_LOG(
@@ -292,20 +292,20 @@ NoxObject_AST_node*
       return node;
     } 
     else if (
-      current->type == NOX_MINUS &&
+      current->type == NOX_TOKEN_MINUS &&
       (
-        NoxParser_match(p, NOX_LITERAL, 1) ||
-        NoxParser_match(p, NOX_IDENTIFIER, 1)
+        NoxParser_match(p, NOX_TOKEN_LITERAL, 1) ||
+        NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 1)
       )
     ) {
       const NoxObject_token* next =
         NoxParser_peek(p, 1);
 
       if (next != NULL && 
-          next->type == NOX_LITERAL &&
+          next->type == NOX_TOKEN_LITERAL &&
           ( 
-            next->literal_type == NOX_VALUE_INT_LITERAL ||
-            next->literal_type == NOX_VALUE_FLOAT_LITERAL
+            next->literal_type == NOX_TOKEN_LIT_INT ||
+            next->literal_type == NOX_TOKEN_LIT_FLOAT
           )
       ) {
         // Mounts node completely and returns
@@ -327,7 +327,7 @@ NoxObject_AST_node*
       }
 
       else if (next != NULL && 
-               next->type == NOX_IDENTIFIER)
+               next->type == NOX_TOKEN_IDENTIFIER)
       {
         // Mounts node completely and returns
         NoxObject_token* t =
@@ -343,7 +343,7 @@ NoxObject_AST_node*
         node->data.token = t;
 
         node->data.unary.token = t;
-        node->data.unary.operand = NOX_AST_MINUS;
+        node->data.unary.operand = NOX_AST_OP_MINUS;
         node->data.unary.operation =
           NoxParser_parse_primary_ex(p, "expression after '-'");
 
@@ -361,8 +361,8 @@ NoxObject_AST_node*
           int steps = 2;
 
           if (anchor == NULL ||
-              anchor->type == NOX_NEW_LINE ||
-              anchor->type == NOX_EOF_TOKEN)
+              anchor->type == NOX_TOKEN_NEW_LINE ||
+              anchor->type == NOX_TOKEN_EOF)
           {
             anchor = current;
             steps = 1;
@@ -375,17 +375,17 @@ NoxObject_AST_node*
 
           // The literal token holds only the content; highlight the quotes too.
           if (
-            anchor->type == NOX_LITERAL &&
-            anchor->literal_type == NOX_VALUE_STRING_LITERAL
+            anchor->type == NOX_TOKEN_LITERAL &&
+            anchor->literal_type == NOX_TOKEN_LIT_STRING
           ) {
             c_start -= 1;
             c_end += 1;
           }
 
           while (
-            !NoxParser_match(p, NOX_EOF_TOKEN, 0) &&
-            !NoxParser_match(p, NOX_NEW_LINE, 0) &&
-            !NoxParser_match(p, NOX_SEMICOLON, 0)
+            !NoxParser_match(p, NOX_TOKEN_EOF, 0) &&
+            !NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0) &&
+            !NoxParser_match(p, NOX_TOKEN_SEMICOLON, 0)
           ) {
             c_end += NoxParser_peek(p, 0)->length;
             NoxParser_advance(p, 0);
@@ -424,11 +424,11 @@ NoxObject_AST_node*
       */
       NoxObject_token* anchor = current;
       if (expected != NULL &&
-          (current->type == NOX_NEW_LINE ||
-           current->type == NOX_EOF_TOKEN)) {
+          (current->type == NOX_TOKEN_NEW_LINE ||
+           current->type == NOX_TOKEN_EOF)) {
         NoxObject_token* prev = NoxParser_peek(p, -1);
         if (prev != NULL &&
-            prev->type != NOX_NEW_LINE &&
+            prev->type != NOX_TOKEN_NEW_LINE &&
             prev->line == current->line)
           { anchor = prev; }
       }
@@ -531,12 +531,12 @@ NoxObject_AST_node*
   while(NoxParser_is_operator(current, 0, 0, 1, 1, 1)) {
     Nox_ASTOperator op;
     if (NoxParser_is_operator(current, 0, 0, 1, 0, 0))
-    { op = NOX_AST_MULTIPLY; }
+    { op = NOX_AST_OP_MULTIPLY; }
     else if (
       NoxParser_is_operator(current, 0, 0, 0, 1, 0)
     )
-    { op = NOX_AST_DIVIDE; }
-    else {op = NOX_AST_MODULE;}
+    { op = NOX_AST_OP_DIVIDE; }
+    else {op = NOX_AST_OP_MODULE;}
 
     NoxObject_token* op_token = current;
     NOX_DEBUG_LOG(
@@ -757,11 +757,11 @@ NoxObject_AST_node*
   Nox_BooleanType has_incdec =
     NOX_BOOL_FALSE;
 
-  if (NoxParser_match(p, NOX_IDENTIFIER, 0)) 
+  if (NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 0)) 
     { incdec_after = NOX_BOOL_TRUE; }
   else if (
-    !NoxParser_match(p, NOX_INCREMENT, 0) &&
-    !NoxParser_match(p, NOX_DECREMENT, 0)
+    !NoxParser_match(p, NOX_TOKEN_INCREMENT, 0) &&
+    !NoxParser_match(p, NOX_TOKEN_DECREMENT, 0)
   ) { // Current expression doesn't have increment
       // or decrement token
       return NULL; }
@@ -771,8 +771,8 @@ NoxObject_AST_node*
   if (
     incdec_after &&
     (
-      NoxParser_match(p, NOX_INCREMENT, 1) ||
-      NoxParser_match(p, NOX_DECREMENT, 1)
+      NoxParser_match(p, NOX_TOKEN_INCREMENT, 1) ||
+      NoxParser_match(p, NOX_TOKEN_DECREMENT, 1)
     )
   ) { has_incdec = NOX_BOOL_TRUE; }
 
@@ -793,8 +793,8 @@ NoxObject_AST_node*
   if (
     has_incdec &&
     (
-      !NoxParser_match(p, NOX_IDENTIFIER, 0) &&
-      !NoxParser_match(p, NOX_IDENTIFIER, 1)
+      !NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 0) &&
+      !NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 1)
     )
   ) {
     NOX_DEBUG_LOG(
@@ -847,8 +847,8 @@ NoxObject_AST_node*
   // Now it can create a binary node to increment/decrement
   static NoxObject_token one_token =
     {
-      .type = NOX_LITERAL,
-      .literal_type = NOX_VALUE_INT_LITERAL,
+      .type = NOX_TOKEN_LITERAL,
+      .literal_type = NOX_TOKEN_LIT_INT,
       .start = "1",
       .length = 1
     };
@@ -945,8 +945,8 @@ NoxObject_AST_node*
   bin->data.binary.left = ident_bin;
   bin->data.binary.op_token = operation;
   bin->data.binary.op = 
-    (operation->type == NOX_INCREMENT) 
-    ? NOX_AST_PLUS : NOX_AST_MINUS;
+    (operation->type == NOX_TOKEN_INCREMENT) 
+    ? NOX_AST_OP_PLUS : NOX_AST_OP_MINUS;
   bin->data.binary.right = one;
 
   NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
@@ -978,7 +978,7 @@ NoxObject_AST_node*
   node->data.assignment.value = bin;
 
   node->data.assignment.explicit_type = NOX_BOOL_FALSE;
-  node->data.assignment.type = NOX_NONE_VALUE;
+  node->data.assignment.type = NOX_TYPE_NONE;
 
   node->data.assignment.is_constant = NOX_BOOL_FALSE;
   node->data.assignment.is_declaration = NOX_BOOL_FALSE;

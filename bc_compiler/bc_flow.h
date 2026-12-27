@@ -13,7 +13,12 @@ Nox_BooleanType
 NoxBCCompiler_jump_pop(void);
 
 Nox_BooleanType
-NoxBCCompiler_jump_handle_push(size_t* handle);
+NoxBCCompiler_jump_handle_push
+(NoxObject_bc_jump* jmp);
+
+Nox_BooleanType
+NoxBCCompiler_jump_patch_handles
+(size_t index, Nox_BC_JumpType type);
 
 
 
@@ -24,6 +29,3 @@ NoxBCCompiler_compile_continue
 Nox_BooleanType
 NoxBCCompiler_compile_break
 (const NoxObject_AST_node* n);
-
-Nox_BooleanType
-NoxBCCompiler_jump_patch_handles(size_t index);

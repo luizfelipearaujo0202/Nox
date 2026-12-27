@@ -162,6 +162,15 @@ static inline void
       break;
     }
 
+    case NOX_AST_FOR: {
+      snprintf(
+        field,
+        sizeof(field),
+        "for_statement"
+      );
+      break;
+    }
+
     case NOX_AST_WHILE: {
       snprintf(
         field,
@@ -546,6 +555,137 @@ static inline void
       "result: %s",
       r.data.if_statement.else_branch.result
       ? "true" : "false"
+    );
+
+    NoxDebug_tree_line(
+      fn, "        ", "└── ", buffer
+    );
+  }
+
+  else if (r.type == NOX_AST_FOR) {
+    // For token
+    snprintf(
+      buffer,
+      sizeof(buffer),
+      "for_token: %s",
+      r.data.for_statement.for_token
+        ? "true" : "false"
+    );
+
+    NoxDebug_tree_line(
+      fn, "    ", "├── ", buffer
+    );
+
+    // Init
+    NoxDebug_tree_line(
+      fn, "    ", "├── ", "init"
+    );
+
+    snprintf(
+      buffer,
+      sizeof(buffer),
+      "had_fatal: %s",
+      r.data.for_statement.init.had_fatal
+        ? "true" : "false"
+    );
+
+    NoxDebug_tree_line(
+      fn, "    │   ", "├── ", buffer
+    );
+
+    snprintf(
+      buffer,
+      sizeof(buffer),
+      "result: %s",
+      r.data.for_statement.init.result
+        ? "true" : "false"
+    );
+
+    NoxDebug_tree_line(
+      fn, "    │   ", "└── ", buffer
+    );
+
+    // Condition
+    NoxDebug_tree_line(
+      fn, "    ", "├── ", "condition"
+    );
+
+    snprintf(
+      buffer,
+      sizeof(buffer),
+      "had_fatal: %s",
+      r.data.for_statement.condition.had_fatal
+        ? "true" : "false"
+    );
+
+    NoxDebug_tree_line(
+      fn, "    │   ", "├── ", buffer
+    );
+
+    snprintf(
+      buffer,
+      sizeof(buffer),
+      "result: %s",
+      r.data.for_statement.condition.result
+        ? "true" : "false"
+    );
+
+    NoxDebug_tree_line(
+      fn, "    │   ", "└── ", buffer
+    );
+
+    // Increment
+    NoxDebug_tree_line(
+      fn, "    ", "├── ", "increment"
+    );
+
+    snprintf(
+      buffer,
+      sizeof(buffer),
+      "had_fatal: %s",
+      r.data.for_statement.increment.had_fatal
+        ? "true" : "false"
+    );
+
+    NoxDebug_tree_line(
+      fn, "    │   ", "├── ", buffer
+    );
+
+    snprintf(
+      buffer,
+      sizeof(buffer),
+      "result: %s",
+      r.data.for_statement.increment.result
+        ? "true" : "false"
+    );
+
+    NoxDebug_tree_line(
+      fn, "    │   ", "└── ", buffer
+    );
+
+    // Body
+    NoxDebug_tree_line(
+      fn, "    ", "└── ", "body"
+    );
+
+    snprintf(
+      buffer,
+      sizeof(buffer),
+      "had_fatal: %s",
+      r.data.for_statement.body.had_fatal
+        ? "true" : "false"
+    );
+
+    NoxDebug_tree_line(
+      fn, "        ", "├── ", buffer
+    );
+
+    snprintf(
+      buffer,
+      sizeof(buffer),
+      "result: %s",
+      r.data.for_statement.body.result
+        ? "true" : "false"
     );
 
     NoxDebug_tree_line(

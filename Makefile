@@ -25,6 +25,7 @@ SRC = \
 	parser/parser_cond.c   \
 	parser/parser_flow.c   \
 \
+	semantic_analyzer/sema_visit.c   \
 	semantic_analyzer/sema_expr.c    \
 	semantic_analyzer/sema_assign.c  \
 	semantic_analyzer/sema_block.c   \
@@ -36,7 +37,8 @@ SRC = \
 \
 	bc_compiler/bc_lifetime.c   \
 	bc_compiler/bc_flow.c       \
-	bc_compiler/bc_statements.c \
+	bc_compiler/bc_cond.c \
+	bc_compiler/bc_assign.c \
 \
 	virtual_machine/vm_lifetime.c        \
 	virtual_machine/vm_pointer_control.c \

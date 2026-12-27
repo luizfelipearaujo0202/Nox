@@ -25,7 +25,7 @@ typedef struct NoxObject_lexer_position {
 
 static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
   if (p == NULL || p->source == NULL || p->errors == NULL)
-  { return (NoxObject_token){.type = NOX_INVALID_TOKEN}; }
+  { return (NoxObject_token){.type = NOX_TOKEN_INVALID}; }
 
   /* Skip whitespace and // line comments before producing the next token. */
   for (;;) {
@@ -35,7 +35,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     ) { p->column++; p->pos++; }
 
     /* Comentário de linha: antes era lido como SLASH e quebrava o parse;
-       agora consumimos até NOX_NEW_LINE/EOF, mantendo a quebra para o lexer. */
+       agora consumimos até NOX_TOKEN_NEW_LINE/EOF, mantendo a quebra para o lexer. */
     if (p->source[p->pos] == '/' &&
         p->source[p->pos + 1] == '/') {
       while (p->source[p->pos] != '\0' &&
@@ -121,11 +121,11 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
   t.line = p->line;
   t.column = p->column;
 
-  t.type = NOX_INVALID_TOKEN;
-  t.literal_type = NOX_VALUE_NONE;
+  t.type = NOX_TOKEN_INVALID;
+  t.literal_type = NOX_TOKEN_LIT_NONE;
 
   if (c == '\n') {
-    t.type = NOX_NEW_LINE;
+    t.type = NOX_TOKEN_NEW_LINE;
     p->line++;
     p->column = 1;
     p->pos++;
@@ -133,7 +133,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
   }
   else if (c == '\r' && p->source[p->pos + 1] == '\n') {
     /* CRLF consumes two source bytes but represents one newline token. */
-    t.type = NOX_NEW_LINE;
+    t.type = NOX_TOKEN_NEW_LINE;
     t.length = 2;
     p->line++;
     p->column = 1;
@@ -142,7 +142,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
   }
   else if (c == '\r') {
     /* Treat a lone carriage return as a newline instead of an invalid token. */
-    t.type = NOX_NEW_LINE;
+    t.type = NOX_TOKEN_NEW_LINE;
     p->line++;
     p->column = 1;
     p->pos++;
@@ -150,7 +150,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
   }
 
   else if (c == ';') {
-    t.type = NOX_SEMICOLON;
+    t.type = NOX_TOKEN_SEMICOLON;
     // Doesn't jump line; it's a separator
     p->column++;
     p->pos++;
@@ -162,17 +162,17 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     p->column++;
 
     if (p->source[p->pos] == '+') {
-      t.type = NOX_INCREMENT;
+      t.type = NOX_TOKEN_INCREMENT;
       p->pos++;
       p->column++;
     }
     else if (p->source[p->pos] == '=') {
-      t.type = NOX_PLUS_ASSIGN;
+      t.type = NOX_TOKEN_PLUS_ASSIGN;
       p->pos++;
       p->column++;
     }
     else {
-      t.type = NOX_PLUS;
+      t.type = NOX_TOKEN_PLUS;
     }
   }
   else if (c == '-') {
@@ -180,17 +180,17 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     p->column++;
 
     if (p->source[p->pos] == '-') {
-      t.type = NOX_DECREMENT;
+      t.type = NOX_TOKEN_DECREMENT;
       p->pos++;
       p->column++;
     }
     else if (p->source[p->pos] == '=') {
-      t.type = NOX_MINUS_ASSIGN;
+      t.type = NOX_TOKEN_MINUS_ASSIGN;
       p->pos++;
       p->column++;
     }
     else {
-      t.type = NOX_MINUS;
+      t.type = NOX_TOKEN_MINUS;
     }
   }
   else if (c == '*') {
@@ -198,12 +198,12 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t.type = NOX_STAR_ASSIGN;
+      t.type = NOX_TOKEN_STAR_ASSIGN;
       p->pos++;
       p->column++;
     }
     else {
-      t.type = NOX_STAR;
+      t.type = NOX_TOKEN_STAR;
     }
   }
   else if (c == '/') {
@@ -211,12 +211,12 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t.type = NOX_SLASH_ASSIGN;
+      t.type = NOX_TOKEN_SLASH_ASSIGN;
       p->pos++;
       p->column++;
     }
     else {
-      t.type = NOX_SLASH;
+      t.type = NOX_TOKEN_SLASH;
     }
   }
   else if (c == '%') {
@@ -224,12 +224,12 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t.type = NOX_PERCENT_ASSIGN;
+      t.type = NOX_TOKEN_PERCENT_ASSIGN;
       p->pos++;
       p->column++;
     }
     else {
-      t.type = NOX_PERCENT;
+      t.type = NOX_TOKEN_PERCENT;
     }
   }
 
@@ -239,11 +239,11 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t.type = NOX_EQUAL;
+      t.type = NOX_TOKEN_EQUAL;
       p->pos++;
       p->column++;
     } else {
-      t.type = NOX_ASSIGN;
+      t.type = NOX_TOKEN_ASSIGN;
     }
   }
   else if (c == '!') {
@@ -251,13 +251,13 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t.type = NOX_NOT_EQUAL;
+      t.type = NOX_TOKEN_NOT_EQUAL;
       p->pos++;
       p->column++;
     } else {
       // ! -> suggests 'not'
-      t.type = NOX_INVALID_TOKEN;
-      t.literal_type = NOX_VALUE_NONE;
+      t.type = NOX_TOKEN_INVALID;
+      t.literal_type = NOX_TOKEN_LIT_NONE;
 
       t.length = 1;
       char msg[256];
@@ -305,11 +305,11 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t.type = NOX_LESS_EQUAL;
+      t.type = NOX_TOKEN_LESS_EQUAL;
       p->pos++;
       p->column++;
     } else {
-      t.type = NOX_LESS;
+      t.type = NOX_TOKEN_LESS;
     }
   }
   else if (c == '>') {
@@ -317,32 +317,32 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
     p->column++;
 
     if (p->source[p->pos] == '=') {
-      t.type = NOX_GREATER_EQUAL;
+      t.type = NOX_TOKEN_GREATER_EQUAL;
       p->pos++;
       p->column++;
     } else {
-      t.type = NOX_GREATER;
+      t.type = NOX_TOKEN_GREATER;
     }
   }
 
 
   else if (c == '(') {
-    t.type = NOX_LPAREN;
+    t.type = NOX_TOKEN_LPAREN;
     p->pos++;
     p->column++;
   }
   else if (c == ')') {
-    t.type = NOX_RPAREN;
+    t.type = NOX_TOKEN_RPAREN;
     p->pos++;
     p->column++;
   }
   else if (c == '{') {
-    t.type = NOX_LBRACE;
+    t.type = NOX_TOKEN_LBRACE;
     p->pos++;
     p->column++;
   }
   else if (c == '}') {
-    t.type = NOX_RBRACE;
+    t.type = NOX_TOKEN_RBRACE;
     p->pos++;
     p->column++;
   }
@@ -355,8 +355,8 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
       p->column++;
 
       // || -> suggests 'or'
-      t.type = NOX_INVALID_TOKEN;
-      t.literal_type = NOX_VALUE_NONE;
+      t.type = NOX_TOKEN_INVALID;
+      t.literal_type = NOX_TOKEN_LIT_NONE;
 
       t.length = 2;
       char msg[256];
@@ -400,14 +400,14 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
       return t;
     }
     else {
-      t.type = NOX_PIPE;
+      t.type = NOX_TOKEN_PIPE;
     }
   }
 
   else if (c == '&' && p->source[p->pos + 1] == '&')
   { // && -> suggest 'and'
-    t.type = NOX_INVALID_TOKEN;
-    t.literal_type = NOX_VALUE_NONE;
+    t.type = NOX_TOKEN_INVALID;
+    t.literal_type = NOX_TOKEN_LIT_NONE;
 
     p->pos += 2;
     p->column += 2;
@@ -456,8 +456,8 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
 
 
   else if (isdigit((unsigned char)c)) {
-    t.type = NOX_LITERAL;
-    t.literal_type = NOX_VALUE_INT_LITERAL;
+    t.type = NOX_TOKEN_LITERAL;
+    t.literal_type = NOX_TOKEN_LIT_INT;
     int has_dot = 0;
     int has_exp = 0;
 
@@ -475,7 +475,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
                 isdigit((unsigned char)p->source[p->pos + 1])) {
         /* Only consume '.' as decimal point when followed by a digit. */
         has_dot = 1;
-        t.literal_type = NOX_VALUE_FLOAT_LITERAL;
+        t.literal_type = NOX_TOKEN_LIT_FLOAT;
         p->pos++;
         p->column++;
         continue;
@@ -522,8 +522,8 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
         /* Advance past the invalid '.' so the lexer does not get stuck. */
         p->pos++;
         p->column++;
-        t.type = NOX_INVALID_TOKEN;
-        t.literal_type = NOX_VALUE_NONE;
+        t.type = NOX_TOKEN_INVALID;
+        t.literal_type = NOX_TOKEN_LIT_NONE;
         return t;
       }
       else if ((p->source[p->pos] == 'e' ||
@@ -537,7 +537,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
         }
         if (isdigit((unsigned char)p->source[exp_pos])) {
           has_exp = 1;
-          t.literal_type = NOX_VALUE_FLOAT_LITERAL;
+          t.literal_type = NOX_TOKEN_LIT_FLOAT;
           p->pos = exp_pos;
           p->column = exp_col;
           while (isdigit((unsigned char)p->source[p->pos])) {
@@ -555,8 +555,8 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
   }
   // STRING
   else if (c == '"') {
-      t.type = NOX_LITERAL;
-      t.literal_type = NOX_VALUE_STRING_LITERAL;
+      t.type = NOX_TOKEN_LITERAL;
+      t.literal_type = NOX_TOKEN_LIT_STRING;
       p->pos++; // consume "
       p->column++;
       // Token text is the string content: quotes are not part of the lexeme.
@@ -644,8 +644,8 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
           }
 
         NoxError_free(e);
-        t.type = NOX_INVALID_TOKEN;
-        t.literal_type = NOX_VALUE_NONE;
+        t.type = NOX_TOKEN_INVALID;
+        t.literal_type = NOX_TOKEN_LIT_NONE;
         return t;
       }
       else {p->pos++; p->column++;} // consume last "
@@ -662,24 +662,24 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
       t.length == 4 &&
       strncmp(t.start, "null", (int)t.length) == 0
     ) {
-      t.type = NOX_LITERAL;
-      t.literal_type = NOX_VALUE_NULL_LITERAL;
+      t.type = NOX_TOKEN_LITERAL;
+      t.literal_type = NOX_TOKEN_LIT_NULL;
     }
 
     else if (
       t.length == 4 &&
       strncmp(t.start, "true", (int)t.length) == 0
     ) {
-      t.type = NOX_LITERAL;
-      t.literal_type = NOX_VALUE_TRUE;
+      t.type = NOX_TOKEN_LITERAL;
+      t.literal_type = NOX_TOKEN_LIT_TRUE;
     }
 
     else if (
       t.length == 5 &&
       strncmp(t.start, "false", (int)t.length) == 0
     ) {
-      t.type = NOX_LITERAL;
-      t.literal_type = NOX_VALUE_FALSE;
+      t.type = NOX_TOKEN_LITERAL;
+      t.literal_type = NOX_TOKEN_LIT_FALSE;
     }
 
     // MODIFIERS
@@ -687,7 +687,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
       t.length == 5 &&
       strncmp(t.start, "const", (int)t.length) == 0
     ) {
-      t.type = NOX_CONST_MOD;
+      t.type = NOX_TOKEN_CONST_MOD;
     }
 
     // KEYWORDS
@@ -695,67 +695,67 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
       t.length == 4 &&
       strncmp(t.start, "decl", (int)t.length) == 0
     ) {
-      t.type = NOX_DECL;
+      t.type = NOX_TOKEN_DECL;
     }
     else if (
       t.length == 2 &&
       strncmp(t.start, "if", (int)t.length) == 0
     ) {
-      t.type = NOX_IF;
+      t.type = NOX_TOKEN_IF;
     }
     else if (
       t.length == 4 &&
       strncmp(t.start, "else", (int)t.length) == 0
     ) {
-      t.type = NOX_ELSE;
+      t.type = NOX_TOKEN_ELSE;
     }
     else if (
       t.length == 5 &&
       strncmp(t.start, "while", (int)t.length) == 0
     ) {
-      t.type = NOX_WHILE;
+      t.type = NOX_TOKEN_WHILE;
     }
     else if (
       t.length == 3 &&
       strncmp(t.start, "for", (int)t.length) == 0
     ) {
-      t.type = NOX_FOR;
+      t.type = NOX_TOKEN_FOR;
     }
     else if (
       t.length == 6 &&
       strncmp(t.start, "return", (int)t.length) == 0
     ) {
-      t.type = NOX_RETURN;
+      t.type = NOX_TOKEN_RETURN;
     }
 
     else if (
       t.length == 3 &&
       strncmp(t.start, "and", (int)t.length) == 0
     ) {
-      t.type = NOX_AND;
+      t.type = NOX_TOKEN_AND;
     }
     else if (
       t.length == 3 &&
       strncmp(t.start, "not", (int)t.length) == 0
     ) {
-      t.type = NOX_NOT;
+      t.type = NOX_TOKEN_NOT;
     }
     else if (
       t.length == 2 &&
       strncmp(t.start, "or", (int)t.length) == 0
     ) {
-      t.type = NOX_OR;
+      t.type = NOX_TOKEN_OR;
     }
     else if (
       t.length == 5 &&
       strncmp(t.start, "break", (int)t.length) == 0
-    ) { t.type = NOX_BREAK; }
+    ) { t.type = NOX_TOKEN_BREAK; }
     else if (
       t.length == 8 &&
       strncmp(t.start, "continue", 8) == 0
-    ) { t.type = NOX_CONTINUE; }
+    ) { t.type = NOX_TOKEN_CONTINUE; }
     else {
-      t.type = NOX_IDENTIFIER;
+      t.type = NOX_TOKEN_IDENTIFIER;
     }
 
     return t;
@@ -763,7 +763,7 @@ static inline NoxObject_token NoxLexer_next(NoxObject_lexer_position* p) {
 
 
   else if (c == '\0') {
-    t.type = NOX_EOF_TOKEN;
+    t.type = NOX_TOKEN_EOF;
     return t;
   }
   else {

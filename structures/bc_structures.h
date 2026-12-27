@@ -111,9 +111,20 @@ typedef struct {
 } NoxObject_bc_symbol;
 
 
+typedef enum {
+    NOX_BC_JUMP_BREAK = 1 << 0,
+    NOX_BC_JUMP_CONTINUE = 1 << 1,
+    NOX_BC_JUMP_COND = 1 << 2
+} Nox_BC_JumpType;
+
+typedef struct {
+    size_t handle;
+    Nox_BC_JumpType type;
+} NoxObject_bc_jump;
+
 typedef struct {
   size_t condition_start;
-  NoxObject_dynamic_array* handles; // size_t array
+  NoxObject_dynamic_array* handles; // jump array
 } NoxObject_bc_jump_context;
 
 

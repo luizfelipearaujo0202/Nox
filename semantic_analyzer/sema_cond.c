@@ -34,7 +34,7 @@ NoxObject_semantic_visit_result
 
   res.eval.had_fatal = NOX_BOOL_TRUE;
   res.type = NOX_AST_IF;
-  res.type_inferred = NOX_INVALID_VALUE;
+  res.type_inferred = NOX_TYPE_INVALID;
 
   if (!NoxSemantic_self_evaluation(__func__, NOX_BOOL_TRUE))
   { return res; }
@@ -312,6 +312,7 @@ NoxObject_semantic_visit_result
   NoxSemantic_scope_leave();
 
   res.eval.result = ok;
+  res.type_inferred = NOX_TYPE_NONE;
   return res;
 }
 /* ------------------------------------- */

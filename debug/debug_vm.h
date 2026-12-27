@@ -32,28 +32,28 @@ NoxDebug_vm_value_compact(
   }
 
   switch (value->type) {
-    case NOX_INT_VALUE:
+    case NOX_TYPE_INT:
       snprintf(out, out_size, "%ld", value->data.integer);
       break;
 
-    case NOX_FLOAT_VALUE:
+    case NOX_TYPE_FLOAT:
       snprintf(out, out_size, "%.17g", value->data.floating);
       break;
 
-    case NOX_BOOL_VALUE:
+    case NOX_TYPE_BOOL:
       snprintf(out, out_size, "%s",
         value->data.boolean ? "true" : "false");
       break;
 
-    case NOX_NULL_VALUE:
+    case NOX_TYPE_NULL:
       snprintf(out, out_size, "null");
       break;
 
-    case NOX_NONE_VALUE:
+    case NOX_TYPE_NONE:
       snprintf(out, out_size, "none");
       break;
 
-    case NOX_STRING_VALUE:
+    case NOX_TYPE_STRING:
       if (value->data.string == NULL) {
         snprintf(out, out_size, "\"(null)\"");
       } else {
@@ -61,7 +61,7 @@ NoxDebug_vm_value_compact(
       }
       break;
 
-    case NOX_INVALID_VALUE:
+    case NOX_TYPE_INVALID:
       snprintf(out, out_size, "<invalid>");
       break;
 

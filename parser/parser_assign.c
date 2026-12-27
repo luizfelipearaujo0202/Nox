@@ -22,7 +22,7 @@ NoxObject_AST_node* NoxParser_parse_decl
     "Iniciado\n"
   );
 
-  if (NoxParser_peek(p, 0)->type != NOX_DECL) {
+  if (NoxParser_peek(p, 0)->type != NOX_TOKEN_DECL) {
     NOX_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "PARSER",
@@ -48,7 +48,7 @@ NoxObject_AST_node* NoxParser_parse_decl
     NoxParser_peek(p, 0);
 
   if (mod_token != NULL &&
-      mod_token->type == NOX_CONST_MOD) {
+      mod_token->type == NOX_TOKEN_CONST_MOD) {
     NOX_DEBUG_LOG(
       NOX_DEBUG_INFO,
       "PARSER",
@@ -84,8 +84,8 @@ NoxObject_AST_node* NoxParser_parse_decl
 
   NoxParser_jump_newlines(p);
 
-  Nox_ValueType decl_type = NOX_NONE_VALUE;
-  if (NoxParser_expect(p, NOX_PIPE, "expected \"|\"")) {
+  Nox_ValueType decl_type = NOX_TYPE_NONE;
+  if (NoxParser_expect(p, NOX_TOKEN_PIPE, "expected \"|\"")) {
     const NoxObject_token* t =
       NoxParser_advance(p, 1);
 
@@ -93,8 +93,8 @@ NoxObject_AST_node* NoxParser_parse_decl
       { NoxParser_ast_free(ident);
         return NULL; }
 
-    if (t->type == NOX_LITERAL &&
-        t->literal_type == NOX_VALUE_NULL_LITERAL) {
+    if (t->type == NOX_TOKEN_LITERAL &&
+        t->literal_type == NOX_TOKEN_LIT_NULL) {
       NoxObject_error* e =
         NoxParser_create_error(
           p, NULL,
@@ -115,7 +115,7 @@ NoxObject_AST_node* NoxParser_parse_decl
 
     if (!NoxParser_expect(
       p, 
-      NOX_IDENTIFIER, 
+      NOX_TOKEN_IDENTIFIER, 
       "invalid type '%.*s'",
       t->length, t->start))
     { NoxParser_ast_free(ident); 
@@ -130,31 +130,31 @@ NoxObject_AST_node* NoxParser_parse_decl
       t->length == 3 &&
       strcmp(key, "int") == 0
     ) {
-      decl_type = NOX_INT_VALUE;
+      decl_type = NOX_TYPE_INT;
     }
     else if (
       t->length == 5 &&
       strcmp(key, "float") == 0
     ) {
-      decl_type = NOX_FLOAT_VALUE;
+      decl_type = NOX_TYPE_FLOAT;
     }
     else if (
       t->length == 3 &&
       strcmp(key, "str") == 0
     ) {
-      decl_type = NOX_STRING_VALUE;
+      decl_type = NOX_TYPE_STRING;
     }
     else if (
       t->length == 4 &&
       strcmp(key, "null") == 0
     ) {
-      decl_type = NOX_NULL_VALUE;
+      decl_type = NOX_TYPE_NULL;
     }
     else if (
       t->length == 4 && 
       strcmp(key, "bool") == 0
     ) {
-      decl_type = NOX_BOOL_VALUE;
+      decl_type = NOX_TYPE_BOOL;
     }
     else {
       NoxObject_error* e =
@@ -182,7 +182,7 @@ NoxObject_AST_node* NoxParser_parse_decl
 
     if (!NoxParser_expect(
       p,
-      NOX_PIPE,
+      NOX_TOKEN_PIPE,
       "expected \"|\""
     )) {
       NoxParser_ast_free(ident); 
@@ -221,8 +221,8 @@ NoxObject_AST_node* NoxParser_parse_decl
   value_token->length = 0;
   value_token->line = 0;
 
-  value_token->literal_type = NOX_VALUE_NONE;
-  value_token->type = NOX_LITERAL;
+  value_token->literal_type = NOX_TOKEN_LIT_NONE;
+  value_token->type = NOX_TOKEN_LITERAL;
 
   value_token->start = NULL;
 
@@ -343,7 +343,7 @@ NoxObject_AST_node* NoxParser_parse_compound_assignment
 
   /*
   'parse_program' can  identificate the sequence
-  NOX_IDENTIFIER - NOX_PIPE and execute NoxParser_
+  NOX_TOKEN_IDENTIFIER - NOX_TOKEN_PIPE and execute NoxParser_
   parse_assignment
 
   It already does an error for try of declaration
@@ -393,16 +393,16 @@ NoxObject_AST_node* NoxParser_parse_compound_assignment
 
   // AST operator identification
   Nox_ASTOperator ast_op;
-  if (op->type == NOX_PLUS_ASSIGN)
-    { ast_op = NOX_AST_PLUS; }
-  else if (op->type == NOX_MINUS_ASSIGN)
-    { ast_op = NOX_AST_MINUS; }
-  else if (op->type == NOX_STAR_ASSIGN)
-    { ast_op = NOX_AST_MULTIPLY; }
-  else if (op->type == NOX_SLASH_ASSIGN)
-    { ast_op = NOX_AST_DIVIDE; }
+  if (op->type == NOX_TOKEN_PLUS_ASSIGN)
+    { ast_op = NOX_AST_OP_PLUS; }
+  else if (op->type == NOX_TOKEN_MINUS_ASSIGN)
+    { ast_op = NOX_AST_OP_MINUS; }
+  else if (op->type == NOX_TOKEN_STAR_ASSIGN)
+    { ast_op = NOX_AST_OP_MULTIPLY; }
+  else if (op->type == NOX_TOKEN_SLASH_ASSIGN)
+    { ast_op = NOX_AST_OP_DIVIDE; }
   else
-    { ast_op = NOX_AST_MODULE; }
+    { ast_op = NOX_AST_OP_MODULE; }
 
   // Structures creation
   // 1. Identifier
@@ -498,7 +498,7 @@ NoxObject_AST_node* NoxParser_parse_compound_assignment
 
   node->data.assignment.explicit_type 
     = NOX_BOOL_FALSE;
-  node->data.assignment.type = NOX_NONE_VALUE;
+  node->data.assignment.type = NOX_TYPE_NONE;
 
   return node;
 }
@@ -512,7 +512,7 @@ NoxObject_AST_node* NoxParser_parse_assignment
     { return NULL; }
 
   if (
-    NoxParser_match(p, NOX_IDENTIFIER, 0) &&
+    NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 0) &&
     NoxParser_is_assign_operator(
       NoxParser_peek(p, 1),
       0, 1, 1, 1, 1, 1
@@ -547,7 +547,7 @@ NoxObject_AST_node* NoxParser_parse_assignment
   Nox_BooleanType is_const = NOX_BOOL_FALSE;
 
   if (mod_token != NULL && 
-      mod_token->type == NOX_CONST_MOD) {
+      mod_token->type == NOX_TOKEN_CONST_MOD) {
     NOX_DEBUG_LOG(
       NOX_DEBUG_INFO,
       "PARSER",
@@ -590,10 +590,10 @@ NoxObject_AST_node* NoxParser_parse_assignment
   Se sim: guarda
   Se não: continua
   */
-  Nox_ValueType decl_type = NOX_NONE_VALUE;
+  Nox_ValueType decl_type = NOX_TYPE_NONE;
   Nox_BooleanType explicit_t = 
       NOX_BOOL_FALSE;
-  if (NoxParser_match(p, NOX_PIPE, 0)) {
+  if (NoxParser_match(p, NOX_TOKEN_PIPE, 0)) {
     explicit_t = NOX_BOOL_TRUE;
     const NoxObject_token* t =
       NoxParser_advance(p, 1);
@@ -602,8 +602,8 @@ NoxObject_AST_node* NoxParser_parse_assignment
       { NoxParser_ast_free(identifier);
         return NULL; }
 
-    if (t->type == NOX_LITERAL &&
-        t->literal_type == NOX_VALUE_NULL_LITERAL) {
+    if (t->type == NOX_TOKEN_LITERAL &&
+        t->literal_type == NOX_TOKEN_LIT_NULL) {
       NoxObject_error* e =
         NoxParser_create_error(
           p, NULL,
@@ -624,7 +624,7 @@ NoxObject_AST_node* NoxParser_parse_assignment
 
     if (!NoxParser_expect(
       p, 
-      NOX_IDENTIFIER, 
+      NOX_TOKEN_IDENTIFIER, 
       "invalid type '%.*s'",
       t->length, t->start))
     { NoxParser_ast_free(identifier); 
@@ -639,31 +639,31 @@ NoxObject_AST_node* NoxParser_parse_assignment
       t->length == 3 &&
       strcmp(key, "int") == 0
     ) {
-      decl_type = NOX_INT_VALUE;
+      decl_type = NOX_TYPE_INT;
     }
     else if (
       t->length == 5 &&
       strcmp(key, "float") == 0
     ) {
-      decl_type = NOX_FLOAT_VALUE;
+      decl_type = NOX_TYPE_FLOAT;
     }
     else if (
       t->length == 3 &&
       strcmp(key, "str") == 0
     ) {
-      decl_type = NOX_STRING_VALUE;
+      decl_type = NOX_TYPE_STRING;
     }
     else if (
       t->length == 4 &&
       strcmp(key, "null") == 0
     ) {
-      decl_type = NOX_NULL_VALUE;
+      decl_type = NOX_TYPE_NULL;
     }
     else if (
       t->length == 4 && 
       strcmp(key, "bool") == 0
     ) {
-      decl_type = NOX_BOOL_VALUE;
+      decl_type = NOX_TYPE_BOOL;
     }
     else {
       NoxObject_error* e =
@@ -691,7 +691,7 @@ NoxObject_AST_node* NoxParser_parse_assignment
 
     if (!NoxParser_expect(
       p,
-      NOX_PIPE,
+      NOX_TOKEN_PIPE,
       "expected \"|\""
     )) { NoxParser_ast_free(identifier); return NULL; }
 
@@ -713,7 +713,7 @@ NoxObject_AST_node* NoxParser_parse_assignment
     "parse_assignment",
     "consuming assign\n"
   );
-  if (!NoxParser_match(p,NOX_ASSIGN, 0)) {
+  if (!NoxParser_match(p,NOX_TOKEN_ASSIGN, 0)) {
     NOX_DEBUG_LOG(
         NOX_DEBUG_FATAL,
         "PARSER",
@@ -787,11 +787,11 @@ NoxObject_AST_node* NoxParser_parse_assignment
   emits a warning and doesn't return
   */
   if (
-    NoxParser_match(p, NOX_SEMICOLON, 0) &&
+    NoxParser_match(p, NOX_TOKEN_SEMICOLON, 0) &&
     (
-      NoxParser_match(p, NOX_NEW_LINE, 1) ||
-      NoxParser_match(p, NOX_RBRACE, 1) ||
-      NoxParser_match(p, NOX_EOF_TOKEN, 1)
+      NoxParser_match(p, NOX_TOKEN_NEW_LINE, 1) ||
+      NoxParser_match(p, NOX_TOKEN_RBRACE, 1) ||
+      NoxParser_match(p, NOX_TOKEN_EOF, 1)
     )
   ) {
     NoxObject_token* t =
@@ -799,7 +799,7 @@ NoxObject_AST_node* NoxParser_parse_assignment
 
     int col_end = t->column + t->length;
     int i = 1;
-    while (NoxParser_match(p, NOX_SEMICOLON, i)) 
+    while (NoxParser_match(p, NOX_TOKEN_SEMICOLON, i)) 
       { col_end++; i++; }
 
     if (t != NULL) {
@@ -812,7 +812,7 @@ NoxObject_AST_node* NoxParser_parse_assignment
           t->column,
           col_end,
           "unnecessary semicolon; %s instead",
-          (NoxParser_match(p, NOX_NEW_LINE, 1))
+          (NoxParser_match(p, NOX_TOKEN_NEW_LINE, 1))
           ? "use newline"
           : "remove it"
         )
@@ -821,10 +821,10 @@ NoxObject_AST_node* NoxParser_parse_assignment
   }
 
   else if (
-    !NoxParser_match(p, NOX_NEW_LINE, 0) &&
-    !NoxParser_match(p, NOX_EOF_TOKEN, 0) &&
-    !NoxParser_match(p, NOX_SEMICOLON, 0) &&
-    !NoxParser_match(p, NOX_RBRACE, 0)
+    !NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0) &&
+    !NoxParser_match(p, NOX_TOKEN_EOF, 0) &&
+    !NoxParser_match(p, NOX_TOKEN_SEMICOLON, 0) &&
+    !NoxParser_match(p, NOX_TOKEN_RBRACE, 0)
   ) {
     NOX_DEBUG_LOG(
       NOX_DEBUG_ERROR,

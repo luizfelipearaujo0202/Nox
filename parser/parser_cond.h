@@ -5,7 +5,7 @@
 #include "../structures/ast_structures.h"
 
 /*
-- Função: NoxParser_parse_condition
+- Função: NoxParser_parse_if
 
 - Parâmetros:
   @p        - Informações do parser
@@ -51,7 +51,7 @@ ramo 'else'/'else if'.
   * Ponteiro para o nó AST (NoxObject_AST_node*)
   ! NULL
 */
-NoxObject_AST_node* NoxParser_parse_condition
+NoxObject_AST_node* NoxParser_parse_if
   (NoxObject_parser_info* p);
 /* -------------------------------------------- */
 
@@ -205,7 +205,7 @@ NoxObject_AST_node* NoxParser_parse_comparison
 
 - Objetivo:
 Analisar expressões com o operador 'and', montando
-nós NOX_AST_BINARY com NOX_AST_AND.
+nós NOX_AST_BINARY com NOX_AST_OP_AND.
 
 - Funcionamento:
 1. Valida @p. Se inválido: retorna NULL.
@@ -220,7 +220,7 @@ nós NOX_AST_BINARY com NOX_AST_AND.
    - consome 'and';
    - obtém $right com NoxParser_parse_unary;
    - se NULL: libera $left e retorna NULL;
-   - aloca nó NOX_AST_BINARY (left, NOX_AST_AND, right);
+   - aloca nó NOX_AST_BINARY (left, NOX_AST_OP_AND, right);
    - atualiza $left e o token atual.
 
 5. Retorna $left.
@@ -250,7 +250,7 @@ NoxObject_AST_node* NoxParser_parse_logical_and
 
 - Objetivo:
 Analisar expressões com o operador 'or', montando
-nós NOX_AST_BINARY com NOX_AST_OR. É o nível mais externo
+nós NOX_AST_BINARY com NOX_AST_OP_OR. É o nível mais externo
 da precedência do parser.
 
 - Funcionamento:
@@ -267,7 +267,7 @@ da precedência do parser.
    - obtém $right com
      NoxParser_parse_logical_and;
    - se NULL: libera $left e retorna NULL;
-   - aloca nó NOX_AST_BINARY (left, NOX_AST_OR, right);
+   - aloca nó NOX_AST_BINARY (left, NOX_AST_OP_OR, right);
    - atualiza $left e o token atual.
 
 5. Retorna $left.
@@ -318,12 +318,12 @@ NOX_AST_UNARY e avisando sobre negações redundantes.
    o operador invertido (ex.: "not x == y" ->
    "x != y").
 
-6. Se o filho já for NOX_AST_UNARY com operand NOX_AST_NOT,
+6. Se o filho já for NOX_AST_UNARY com operand NOX_AST_OP_NOT,
    registra WARNING de dupla negação.
 
 7. Preenche o nó com data.token = token NOT,
    data.unary.operation = filho e
-   data.unary.operand = NOX_AST_NOT.
+   data.unary.operand = NOX_AST_OP_NOT.
 
 - Consumo de tokens:
   - NOT

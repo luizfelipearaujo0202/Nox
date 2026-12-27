@@ -1,3 +1,5 @@
+#pragma once
+
 #include "../aux_files/dynamic_array.h"
 #include "../aux_files/globals.h"
 
@@ -13,8 +15,6 @@
 
 /* Global context for all the analyzer */
 extern NoxObject_semantic_context* NOX_SEMANTIC_CTX;
-
-#include "../main_files/semantic_analyzer.h"
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -82,12 +82,34 @@ static inline void
 }
 /* ========================================= */
 
-/* -- Forward declaration for visit function use -- */
+
+/*=========================================
+========= AUXILIAR VISIT FUNCTION =========
+=========================================*/
+
+/*------------------------------------------------------
+~~ brief ~~
+
+Visit function is responsible for recursively analyzing
+each AST node and performing semantic validation.
+------------------------------------------------------*/
 NoxObject_semantic_visit_result
   NoxSemantic_visit
   (const NoxObject_AST_node* node);
-/* ------------------------------------------------ */
+/*=======================================*/
 
+/*=======================================
+=========== ANALYSIS FUNCTIONS ==========
+=======================================*/
+
+/*------------------------------------------------------
+~~ brief ~~
+
+Functions in this category are prefixed with 'analyze'
+and are responsible for semantically analyzing specific
+AST nodes.
+Each function specializes in a particular AST node type.
+------------------------------------------------------*/
 
 NoxObject_semantic_visit_result
   NoxSemantic_analyze_identifier
@@ -127,6 +149,10 @@ NoxObject_semantic_visit_result
 
 NoxObject_semantic_visit_result
   NoxSemantic_analyze_if_statement
+  (const NoxObject_AST_node* node);
+
+NoxObject_semantic_visit_result
+  NoxSemantic_analyze_for_statement
   (const NoxObject_AST_node* node);
 
 NoxObject_semantic_visit_result

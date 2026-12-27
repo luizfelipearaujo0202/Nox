@@ -76,7 +76,7 @@ NoxVM_instr_jump_if
     return NOX_BOOL_FALSE;
   }
 
-  if (value->type != NOX_BOOL_VALUE) {
+  if (value->type != NOX_TYPE_BOOL) {
     NOX_DEBUG_LOG(NOX_DEBUG_INFO, "", "", "\n");
 
     NOX_VM_DEBUG_LOG(
@@ -183,7 +183,7 @@ NoxVM_instr_jump_it
     return NOX_BOOL_FALSE;
   }
 
-  if (value->type != NOX_BOOL_VALUE) {
+  if (value->type != NOX_TYPE_BOOL) {
     NOX_DEBUG_LOG(NOX_DEBUG_INFO, "", "", "\n");
 
     NOX_VM_DEBUG_LOG(

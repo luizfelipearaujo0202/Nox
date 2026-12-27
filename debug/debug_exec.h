@@ -22,13 +22,13 @@ static inline const char*
 static inline const char*
 NoxDebug_value_type_name(Nox_ValueType type) {
   switch (type) {
-    case NOX_NONE_VALUE:   return "NONE";
-    case NOX_NULL_VALUE:   return "NULL";
-    case NOX_INT_VALUE:    return "INT";
-    case NOX_FLOAT_VALUE:  return "FLOAT";
-    case NOX_STRING_VALUE: return "STR";
-    case NOX_BOOL_VALUE:   return "BOOL";
-    case NOX_INVALID_VALUE:return "INVALID";
+    case NOX_TYPE_NONE:   return "NONE";
+    case NOX_TYPE_NULL:   return "NULL";
+    case NOX_TYPE_INT:    return "INT";
+    case NOX_TYPE_FLOAT:  return "FLOAT";
+    case NOX_TYPE_STRING: return "STR";
+    case NOX_TYPE_BOOL:   return "BOOL";
+    case NOX_TYPE_INVALID:return "INVALID";
     default:           return "UNKNOWN";
   }
 }
@@ -36,13 +36,13 @@ NoxDebug_value_type_name(Nox_ValueType type) {
 static inline const char*
 NoxDebug_value_type_name_lower(Nox_ValueType type) {
   switch (type) {
-    case NOX_NONE_VALUE:   return "none";
-    case NOX_NULL_VALUE:   return "null";
-    case NOX_INT_VALUE:    return "int";
-    case NOX_FLOAT_VALUE:  return "float";
-    case NOX_STRING_VALUE: return "str";
-    case NOX_BOOL_VALUE:   return "bool";
-    case NOX_INVALID_VALUE:return "invalid";
+    case NOX_TYPE_NONE:   return "none";
+    case NOX_TYPE_NULL:   return "null";
+    case NOX_TYPE_INT:    return "int";
+    case NOX_TYPE_FLOAT:  return "float";
+    case NOX_TYPE_STRING: return "str";
+    case NOX_TYPE_BOOL:   return "bool";
+    case NOX_TYPE_INVALID:return "invalid";
     default:           return "unknown";
   }
 }
@@ -193,7 +193,7 @@ NoxDebug_show_var_internal(
   );
 
   switch (var->value->type) {
-    case NOX_INT_VALUE:
+    case NOX_TYPE_INT:
         snprintf(
             buffer, sizeof(buffer),
             "Valor: %ld",
@@ -201,7 +201,7 @@ NoxDebug_show_var_internal(
         );
         break;
 
-    case NOX_FLOAT_VALUE:
+    case NOX_TYPE_FLOAT:
         snprintf(
             buffer, sizeof(buffer),
             "Valor: %.17g",
@@ -209,7 +209,7 @@ NoxDebug_show_var_internal(
         );
         break;
 
-    case NOX_STRING_VALUE:
+    case NOX_TYPE_STRING:
         snprintf(
             buffer, sizeof(buffer),
             "Valor: %s",
@@ -219,7 +219,7 @@ NoxDebug_show_var_internal(
         );
         break;
 
-    case NOX_BOOL_VALUE:
+    case NOX_TYPE_BOOL:
         snprintf(
             buffer, sizeof(buffer),
             "Valor: %s",
@@ -229,15 +229,15 @@ NoxDebug_show_var_internal(
         );
         break;
 
-    case NOX_NONE_VALUE:
+    case NOX_TYPE_NONE:
         snprintf(buffer, sizeof(buffer), "Valor: NONE");
         break;
 
-    case NOX_NULL_VALUE:
+    case NOX_TYPE_NULL:
         snprintf(buffer, sizeof(buffer), "Valor: NULL");
         break;
 
-    case NOX_INVALID_VALUE:
+    case NOX_TYPE_INVALID:
         snprintf(buffer, sizeof(buffer), "Valor: INVALID");
         break;
 

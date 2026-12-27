@@ -33,22 +33,22 @@ static inline const char*
 static inline const char* 
   NoxDebug_show_ast_operator(const Nox_ASTOperator op) {
   switch (op) {
-    case NOX_AST_DIVIDE:        return "AST_DIVIDE";
-    case NOX_AST_MINUS:         return "AST_MINUS";
-    case NOX_AST_MULTIPLY:      return "AST_MULTIPLY";
-    case NOX_AST_PLUS:          return "AST_PLUS";
-    case NOX_AST_MODULE:        return "AST_MODULE";
+    case NOX_AST_OP_DIVIDE:        return "AST_DIVIDE";
+    case NOX_AST_OP_MINUS:         return "AST_MINUS";
+    case NOX_AST_OP_MULTIPLY:      return "AST_MULTIPLY";
+    case NOX_AST_OP_PLUS:          return "AST_PLUS";
+    case NOX_AST_OP_MODULE:        return "AST_MODULE";
 
-    case NOX_AST_EQUAL:         return "EQUAL";
-    case NOX_AST_NOT_EQUAL:     return "NOT_EQUAL";
-    case NOX_AST_LESS:          return "LESS";
-    case NOX_AST_GREATER:       return "GREATER";
-    case NOX_AST_LESS_EQUAL:    return "LESS_EQUAL";
-    case NOX_AST_GREATER_EQUAL: return "GREATER_EQUAL";
+    case NOX_AST_OP_EQUAL:         return "EQUAL";
+    case NOX_AST_OP_NOT_EQUAL:     return "NOT_EQUAL";
+    case NOX_AST_OP_LESS:          return "LESS";
+    case NOX_AST_OP_GREATER:       return "GREATER";
+    case NOX_AST_OP_LESS_EQUAL:    return "LESS_EQUAL";
+    case NOX_AST_OP_GREATER_EQUAL: return "GREATER_EQUAL";
 
-    case NOX_AST_AND:           return "AND";
-    case NOX_AST_OR:            return "OR";
-    case NOX_AST_NOT:           return "NOT";
+    case NOX_AST_OP_AND:           return "AND";
+    case NOX_AST_OP_OR:            return "OR";
+    case NOX_AST_OP_NOT:           return "NOT";
     default: return "UNKNOWN_OPERATOR";
   }
 }
@@ -78,22 +78,22 @@ NoxDebug_ast_type_name(Nox_ASTNodeType type) {
 static inline const char*
 NoxDebug_operator_name(Nox_ASTOperator op) {
   switch (op) {
-    case NOX_AST_PLUS:          return "PLUS";
-    case NOX_AST_MINUS:         return "MINUS";
-    case NOX_AST_MULTIPLY:      return "MULTIPLY";
-    case NOX_AST_DIVIDE:        return "DIVIDE";
-    case NOX_AST_MODULE:        return "MODULE";
+    case NOX_AST_OP_PLUS:          return "PLUS";
+    case NOX_AST_OP_MINUS:         return "MINUS";
+    case NOX_AST_OP_MULTIPLY:      return "MULTIPLY";
+    case NOX_AST_OP_DIVIDE:        return "DIVIDE";
+    case NOX_AST_OP_MODULE:        return "MODULE";
 
-    case NOX_AST_EQUAL:         return "EQUAL";
-    case NOX_AST_NOT_EQUAL:     return "NOT_EQUAL";
-    case NOX_AST_LESS:          return "LESS";
-    case NOX_AST_GREATER:       return "GREATER";
-    case NOX_AST_LESS_EQUAL:    return "LESS_EQUAL";
-    case NOX_AST_GREATER_EQUAL: return "GREATER_EQUAL";
+    case NOX_AST_OP_EQUAL:         return "EQUAL";
+    case NOX_AST_OP_NOT_EQUAL:     return "NOT_EQUAL";
+    case NOX_AST_OP_LESS:          return "LESS";
+    case NOX_AST_OP_GREATER:       return "GREATER";
+    case NOX_AST_OP_LESS_EQUAL:    return "LESS_EQUAL";
+    case NOX_AST_OP_GREATER_EQUAL: return "GREATER_EQUAL";
 
-    case NOX_AST_AND:           return "AND";
-    case NOX_AST_OR:            return "OR";
-    case NOX_AST_NOT:           return "NOT";
+    case NOX_AST_OP_AND:           return "AND";
+    case NOX_AST_OP_OR:            return "OR";
+    case NOX_AST_OP_NOT:           return "NOT";
 
     default: return "UNKNOWN";
   }

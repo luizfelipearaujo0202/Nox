@@ -52,8 +52,8 @@ NoxBCCompiler_compile_binary
   Nox_BooleanType left_ok = NoxBCCompiler_compile_node(left, read);
 
   // Short-circuit
-  if (n->data.binary.op == NOX_AST_AND ||
-      n->data.binary.op == NOX_AST_OR) {
+  if (n->data.binary.op == NOX_AST_OP_AND ||
+      n->data.binary.op == NOX_AST_OP_OR) {
     if (!NoxBCCompiler_jump_push(NOX_BC_CTX->data->count)) {
       NOX_BCCOMPILER_DEBUG_LOG(
         NOX_DEBUG_FATAL,
@@ -64,7 +64,7 @@ NoxBCCompiler_compile_binary
     }
   }
 
-  if (n->data.binary.op == NOX_AST_AND) {
+  if (n->data.binary.op == NOX_AST_OP_AND) {
     NoxObject_bc_instr i;
     i.opcode = NOX_BC_JUMP_IF_FALSE;
 
@@ -86,7 +86,11 @@ NoxBCCompiler_compile_binary
       return NOX_BOOL_FALSE;
     }
 
-    if (!NoxBCCompiler_jump_handle_push(&instr_handle)) {
+    NoxObject_bc_jump jif;
+    jif.handle = instr_handle;
+    jif.type = NOX_BC_JUMP_COND;
+
+    if (!NoxBCCompiler_jump_handle_push(&jif)) {
       NOX_BCCOMPILER_DEBUG_LOG(
         NOX_DEBUG_FATAL,
         "failed to push short-circuit AND jump handle\n"
@@ -95,7 +99,7 @@ NoxBCCompiler_compile_binary
     }
   }
 
-  else if (n->data.binary.op == NOX_AST_OR) {
+  else if (n->data.binary.op == NOX_AST_OP_OR) {
     NoxObject_bc_instr i;
     i.opcode = NOX_BC_JUMP_IF_TRUE;
 
@@ -117,7 +121,11 @@ NoxBCCompiler_compile_binary
       return NOX_BOOL_FALSE;
     }
 
-    if (!NoxBCCompiler_jump_handle_push(&instr_handle)) {
+    NoxObject_bc_jump jit;
+    jit.handle = instr_handle;
+    jit.type = NOX_BC_JUMP_COND;
+
+    if (!NoxBCCompiler_jump_handle_push(&jit)) {
       NOX_BCCOMPILER_DEBUG_LOG(
         NOX_DEBUG_FATAL,
         "failed to push short-circuit OR jump handle\n"
@@ -152,52 +160,52 @@ NoxBCCompiler_compile_binary
   op.second.data.unused = 0;
 
   switch(n->data.binary.op) {
-    case NOX_AST_PLUS:
+    case NOX_AST_OP_PLUS:
       op.opcode = NOX_BC_ADD;
       break;
 
-    case NOX_AST_MINUS:
+    case NOX_AST_OP_MINUS:
       op.opcode = NOX_BC_SUB;
       break;
 
-    case NOX_AST_MULTIPLY:
+    case NOX_AST_OP_MULTIPLY:
       op.opcode = NOX_BC_MUL;
       break;
 
-    case NOX_AST_DIVIDE:
+    case NOX_AST_OP_DIVIDE:
       op.opcode = NOX_BC_DIV;
       break;
 
-    case NOX_AST_MODULE:
+    case NOX_AST_OP_MODULE:
       op.opcode = NOX_BC_MOD;
       break;
 
-    case NOX_AST_EQUAL:
+    case NOX_AST_OP_EQUAL:
       op.opcode = NOX_BC_EQ;
       break;
 
-    case NOX_AST_NOT_EQUAL:
+    case NOX_AST_OP_NOT_EQUAL:
       op.opcode = NOX_BC_NEQ;
       break;
 
-    case NOX_AST_GREATER:
+    case NOX_AST_OP_GREATER:
       op.opcode = NOX_BC_GT;
       break;
 
-    case NOX_AST_GREATER_EQUAL:
+    case NOX_AST_OP_GREATER_EQUAL:
       op.opcode = NOX_BC_GTE;
       break;
 
-    case NOX_AST_LESS:
+    case NOX_AST_OP_LESS:
       op.opcode = NOX_BC_LT;
       break;
 
-    case NOX_AST_LESS_EQUAL:
+    case NOX_AST_OP_LESS_EQUAL:
       op.opcode = NOX_BC_LTE;
       break;
 
-    case NOX_AST_AND:
-    case NOX_AST_OR:
+    case NOX_AST_OP_AND:
+    case NOX_AST_OP_OR:
       op.opcode = NOX_BC_JUMP;
       break;
 
@@ -247,10 +255,12 @@ NoxBCCompiler_compile_binary
     return NOX_BOOL_FALSE;
   }
 
-  if ((n->data.binary.op == NOX_AST_AND ||
-      n->data.binary.op == NOX_AST_OR)) {
+  if ((n->data.binary.op == NOX_AST_OP_AND ||
+      n->data.binary.op == NOX_AST_OP_OR)) {
     if (NOX_BC_CTX->jump_stack->count > 0) {
-      if (!NoxBCCompiler_jump_patch_handles(NOX_BC_CTX->data->count)) {
+      if (!NoxBCCompiler_jump_patch_handles(
+        NOX_BC_CTX->data->count, NOX_BC_JUMP_COND
+      )) {
         NOX_BCCOMPILER_DEBUG_LOG(
           NOX_DEBUG_FATAL,
           "failed to patch jump handles\n"
@@ -267,7 +277,7 @@ NoxBCCompiler_compile_binary
     p.first.unused = NOX_BOOL_FALSE;
     p.first.type = NOX_BC_OPERAND_BOOL;
     p.first.data.boolean.value =
-      n->data.binary.op == NOX_AST_AND
+      n->data.binary.op == NOX_AST_OP_AND
       ? NOX_BOOL_FALSE
       : NOX_BOOL_TRUE;
 
@@ -324,11 +334,11 @@ NoxBCCompiler_compile_unary
   op.second.data.unused = 0;
 
   switch (n->data.unary.operand) {
-    case NOX_AST_NOT:
+    case NOX_AST_OP_NOT:
       op.opcode = NOX_BC_NOT;
       break;
 
-    case NOX_AST_MINUS:
+    case NOX_AST_OP_MINUS:
       /* Operand is minus when parser 
       identificates a identifier before it */
       op.opcode = NOX_BC_NEG;

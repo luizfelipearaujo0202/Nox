@@ -74,21 +74,21 @@ NoxObject_AST_node* NoxParser_parse_comparison
     NOX_BOOL_FALSE;
 
   while (                                                                                                            
-    current->type == NOX_EQUAL ||                                                                                     
-    current->type == NOX_NOT_EQUAL ||
-    current->type == NOX_LESS ||
-    current->type == NOX_GREATER ||
-    current->type == NOX_LESS_EQUAL ||
-    current->type == NOX_GREATER_EQUAL
+    current->type == NOX_TOKEN_EQUAL ||                                                                                     
+    current->type == NOX_TOKEN_NOT_EQUAL ||
+    current->type == NOX_TOKEN_LESS ||
+    current->type == NOX_TOKEN_GREATER ||
+    current->type == NOX_TOKEN_LESS_EQUAL ||
+    current->type == NOX_TOKEN_GREATER_EQUAL
   ) {
-    Nox_ASTOperator op = NOX_AST_EQUAL; /* default seguro */
+    Nox_ASTOperator op = NOX_AST_OP_EQUAL; /* default seguro */
     switch (current->type) {                                                                                      
-      case NOX_EQUAL:         op = NOX_AST_EQUAL; break;
-      case NOX_NOT_EQUAL:     op = NOX_AST_NOT_EQUAL; break;
-      case NOX_LESS:          op = NOX_AST_LESS; break;                                                                  
-      case NOX_GREATER:       op = NOX_AST_GREATER; break;                                                               
-      case NOX_LESS_EQUAL:    op = NOX_AST_LESS_EQUAL; break;                                                            
-      case NOX_GREATER_EQUAL: op = NOX_AST_GREATER_EQUAL; break;                                                         
+      case NOX_TOKEN_EQUAL:         op = NOX_AST_OP_EQUAL; break;
+      case NOX_TOKEN_NOT_EQUAL:     op = NOX_AST_OP_NOT_EQUAL; break;
+      case NOX_TOKEN_LESS:          op = NOX_AST_OP_LESS; break;                                                                  
+      case NOX_TOKEN_GREATER:       op = NOX_AST_OP_GREATER; break;                                                               
+      case NOX_TOKEN_LESS_EQUAL:    op = NOX_AST_OP_LESS_EQUAL; break;                                                            
+      case NOX_TOKEN_GREATER_EQUAL: op = NOX_AST_OP_GREATER_EQUAL; break;                                                         
         default: break;                                                                                            
     }                                                                                                              
 
@@ -254,14 +254,14 @@ NoxObject_AST_node*
     t = NoxParser_peek(p, k);
 
     if (t == NULL) break;
-    if (t->type == NOX_LPAREN) {
+    if (t->type == NOX_TOKEN_LPAREN) {
       k -= 1;
       continue;
     }
     break;
   }
 
-  int came_from_not = (t != NULL && t->type == NOX_NOT);
+  int came_from_not = (t != NULL && t->type == NOX_TOKEN_NOT);
 
   NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
     "PARSER",
@@ -269,12 +269,12 @@ NoxObject_AST_node*
     "token=%s | tipo=%s | came_from_not=%d\n",
     NoxDebug_show_token(t),
     NoxDebug_token_type_name(
-      (t != NULL) ? t->type : NOX_EOF_TOKEN
+      (t != NULL) ? t->type : NOX_TOKEN_EOF
     ),
     came_from_not
   );
 
-  if (!NoxParser_match(p, NOX_NOT, 0)) {
+  if (!NoxParser_match(p, NOX_TOKEN_NOT, 0)) {
     return NoxParser_parse_comparison(p);
   }
 
@@ -352,25 +352,25 @@ NoxObject_AST_node*
     Nox_ASTOperator op =
       child->data.binary.op;
     if (
-      op == NOX_AST_EQUAL ||
-      op == NOX_AST_NOT_EQUAL ||
-      op == NOX_AST_GREATER ||
-      op == NOX_AST_GREATER_EQUAL ||
-      op == NOX_AST_LESS ||
-      op == NOX_AST_LESS_EQUAL
+      op == NOX_AST_OP_EQUAL ||
+      op == NOX_AST_OP_NOT_EQUAL ||
+      op == NOX_AST_OP_GREATER ||
+      op == NOX_AST_OP_GREATER_EQUAL ||
+      op == NOX_AST_OP_LESS ||
+      op == NOX_AST_OP_LESS_EQUAL
     ) {
       switch (op) {
-        case NOX_AST_EQUAL:
+        case NOX_AST_OP_EQUAL:
           { index = 0; } break;
-        case NOX_AST_NOT_EQUAL:
+        case NOX_AST_OP_NOT_EQUAL:
           { index = 1; } break;
-        case NOX_AST_GREATER:
+        case NOX_AST_OP_GREATER:
           { index = 2; } break;
-        case NOX_AST_LESS_EQUAL:
+        case NOX_AST_OP_LESS_EQUAL:
           { index = 3; } break;
-        case NOX_AST_LESS:
+        case NOX_AST_OP_LESS:
           { index = 4; } break;
-        case NOX_AST_GREATER_EQUAL:
+        case NOX_AST_OP_GREATER_EQUAL:
           { index = 5; } break;
         default:
           { index = -1; } break;
@@ -395,7 +395,7 @@ NoxObject_AST_node*
   }
 
   if (child->type == NOX_AST_UNARY &&
-      child->data.unary.operand == NOX_AST_NOT) {
+      child->data.unary.operand == NOX_AST_OP_NOT) {
     NoxError_free(
       NoxParser_create_error(
         p, NULL,
@@ -415,7 +415,7 @@ NoxObject_AST_node*
   node->data.unary.operation = child;
   node->data.unary.token = node->data.token;
 
-  node->data.unary.operand = NOX_AST_NOT;
+  node->data.unary.operand = NOX_AST_OP_NOT;
 
   return node;
 }
@@ -473,7 +473,7 @@ NoxObject_AST_node* NoxParser_parse_logical_and
     return NULL;
   }
 
-  while (curr->type == NOX_AND) {
+  while (curr->type == NOX_TOKEN_AND) {
     NoxObject_token* op_token = curr;
     curr = NoxParser_advance(p, 0); // consome 'and'
 
@@ -494,7 +494,7 @@ NoxObject_AST_node* NoxParser_parse_logical_and
     NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
       "PARSER",
       "parse_logical_and / while",
-      "right=%s | op=NOX_AST_AND | left=%s\n",
+      "right=%s | op=NOX_AST_OP_AND | left=%s\n",
       NoxDebug_show_ast_type(right),
       NoxDebug_show_ast_type(left)
     );
@@ -509,7 +509,7 @@ NoxObject_AST_node* NoxParser_parse_logical_and
         NoxParser_ast_free(left);
         return NULL; }
 
-    Nox_ASTOperator op = NOX_AST_AND;
+    Nox_ASTOperator op = NOX_AST_OP_AND;
 
     NOX_DEBUG_LOG(NOX_DEBUG_INFO,
       "PARSER",
@@ -605,7 +605,7 @@ NoxObject_AST_node* NoxParser_parse_logical_or
     return NULL;
   }
 
-  while (curr->type == NOX_OR) {
+  while (curr->type == NOX_TOKEN_OR) {
     NoxObject_token* op_token = curr;
     curr = NoxParser_advance(p, 0); // consome 'or'
 
@@ -626,7 +626,7 @@ NoxObject_AST_node* NoxParser_parse_logical_or
     NOX_DEBUG_LOG(NOX_DEBUG_VERIFY,
       "PARSER",
       "parse_logical_or / while",
-      "right=%s | op=NOX_AST_OR | left=%s\n",
+      "right=%s | op=NOX_AST_OP_OR | left=%s\n",
       NoxDebug_show_ast_type(right),
       NoxDebug_show_ast_type(left)
     );
@@ -641,7 +641,7 @@ NoxObject_AST_node* NoxParser_parse_logical_or
         NoxParser_ast_free(left);
         return NULL; }
 
-    Nox_ASTOperator op = NOX_AST_OR;
+    Nox_ASTOperator op = NOX_AST_OP_OR;
 
     NOX_DEBUG_LOG(NOX_DEBUG_INFO,
       "PARSER",
@@ -714,8 +714,28 @@ Nox_BooleanType NoxParser_ast_copier
   d->data = s->data;
 
   switch (s->type) {
-    case NOX_AST_LITERAL: break;
-    case NOX_AST_IDENTIFIER: break;
+    case NOX_AST_LITERAL:
+    case NOX_AST_IDENTIFIER: {
+      NoxObject_token* token = s->data.token;
+
+      if (NoxParser_token_is_synthetic(token)) {
+        // O token sintético pertence à AST.
+        // Cada cópia precisa ter sua própria instância.
+        d->data.token = NULL;
+
+        d->data.token = (NoxObject_token*)
+          NOX_MEM_ALLOC(sizeof(NoxObject_token));
+
+        if (d->data.token == NULL) {
+          NOX_MEM_FREE(d);
+          return NOX_BOOL_FALSE;
+        }
+
+        *d->data.token = *token;
+      }
+      // Tokens normais continuam compartilhados com o Lexer.
+      break;
+    }
 
     case NOX_AST_UNARY:
       d->data.unary.operation = NULL;
@@ -949,7 +969,7 @@ void NoxParser_ast_destructor
 /*=========================================
 ====             CONDITION             ====
 =========================================*/
-NoxObject_AST_node* NoxParser_parse_condition
+NoxObject_AST_node* NoxParser_parse_if
   (NoxObject_parser_info* p) {
   if (!NoxParser_is_info_valid(p))
     { return NULL; }
@@ -966,7 +986,7 @@ NoxObject_AST_node* NoxParser_parse_condition
     "token atual: %s\n",
     NoxDebug_show_token(NoxParser_peek(p, 0))
   );
-  if (!NoxParser_match(p, NOX_IF, 0)) 
+  if (!NoxParser_match(p, NOX_TOKEN_IF, 0)) 
     { return NULL; }
 
   NoxObject_token* if_token =
@@ -981,9 +1001,9 @@ NoxObject_AST_node* NoxParser_parse_condition
   if (
     start != NULL &&
     (
-      start->type == NOX_LBRACE ||
-      start->type == NOX_EOF_TOKEN ||
-      start->type == NOX_NEW_LINE
+      start->type == NOX_TOKEN_LBRACE ||
+      start->type == NOX_TOKEN_EOF ||
+      start->type == NOX_TOKEN_NEW_LINE
     )
   ) {
     NoxError_free(
@@ -1031,7 +1051,7 @@ NoxObject_AST_node* NoxParser_parse_condition
 
   // ---- ---- (condition)
   // Skip every consecutive newline before the 'then' block.
-  while (NoxParser_match(p, NOX_NEW_LINE, 0))
+  while (NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0))
     { NoxParser_advance(p, 0); }
   // ---
 
@@ -1061,7 +1081,7 @@ NoxObject_AST_node* NoxParser_parse_condition
   // ---- ---- (then)
 
   // Pula linhas
-  while (NoxParser_match(p, NOX_NEW_LINE, 0))
+  while (NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0))
     { NoxParser_advance(p, 0); }
   // ---
 
@@ -1069,14 +1089,14 @@ NoxObject_AST_node* NoxParser_parse_condition
     "PARSER",
     "parse_condition",
     "existe bloco 'else': %s\n",
-    NoxParser_match(p, NOX_ELSE, 0) ? "true" : "false"
+    NoxParser_match(p, NOX_TOKEN_ELSE, 0) ? "true" : "false"
   );
 
   // ---- ELSE ----
   NoxObject_token* else_token = NULL;
 
   NoxObject_dynamic_array* else_block = NULL;
-  if (NoxParser_match(p, NOX_ELSE, 0)) {
+  if (NoxParser_match(p, NOX_TOKEN_ELSE, 0)) {
     else_token = NoxParser_peek(p, 0);
     NoxParser_advance(p, 0); // Consome 'else'
     NOX_DEBUG_LOG(NOX_DEBUG_INFO,
@@ -1085,10 +1105,10 @@ NoxObject_AST_node* NoxParser_parse_condition
       "coletando bloco 'else'\n"
     );
 
-    if (NoxParser_match(p, NOX_IF, 0)) {
+    if (NoxParser_match(p, NOX_TOKEN_IF, 0)) {
       // 'else if [...] {...}'
       NoxObject_AST_node* nested =
-        NoxParser_parse_condition(p);
+        NoxParser_parse_if(p);
       if (nested == NULL) {
         NOX_DEBUG_LOG(
           NOX_DEBUG_ERROR,

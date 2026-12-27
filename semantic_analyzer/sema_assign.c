@@ -151,7 +151,7 @@ NoxObject_semantic_visit_result
   res.data.assignment.identifier_type =
     search.found
     ? search.symbol->declared_type
-    : NOX_NONE_VALUE;
+    : NOX_TYPE_NONE;
 
   /* Avalia o lado direito */
   NoxObject_semantic_visit_result value_eval =
@@ -180,8 +180,8 @@ NoxObject_semantic_visit_result
   Nox_BooleanType ok = value_eval.eval.result;
   Nox_ValueType value_type = value_eval.type_inferred;
 
-  if (value_type == NOX_NONE_VALUE ||
-      value_type == NOX_INVALID_VALUE) {
+  if (value_type == NOX_TYPE_NONE ||
+      value_type == NOX_TYPE_INVALID) {
     value_type = NoxSemantic_get_type(value);
 
     NOX_SEMANTIC_DEBUG_LOG(
@@ -207,7 +207,7 @@ NoxObject_semantic_visit_result
     ? node->data.assignment.type
     : (search.found
       ? search.symbol->declared_type
-      : NOX_NONE_VALUE);
+      : NOX_TYPE_NONE);
 
   NOX_SEMANTIC_DEBUG_LOG(
     NOX_DEBUG_INFO,
@@ -222,8 +222,8 @@ NoxObject_semantic_visit_result
       "type check: %s -> %s | compatible=%s\n",
       NoxDebug_value_type_name(value_type),
       NoxDebug_value_type_name(target_type),
-      value_type != NOX_INVALID_VALUE &&
-      value_type != NOX_NONE_VALUE &&
+      value_type != NOX_TYPE_INVALID &&
+      value_type != NOX_TYPE_NONE &&
       value_type != target_type
       ? "false" : "true"
     );
@@ -231,9 +231,9 @@ NoxObject_semantic_visit_result
 
   if (
     target_is_fixed &&
-    value_type != NOX_INVALID_VALUE &&
-    value_type != NOX_NONE_VALUE &&
-    value_type != NOX_NULL_VALUE &&
+    value_type != NOX_TYPE_INVALID &&
+    value_type != NOX_TYPE_NONE &&
+    value_type != NOX_TYPE_NULL &&
     value_type != target_type
   ) {
     const NoxObject_token* err_token =
@@ -323,8 +323,8 @@ NoxObject_semantic_visit_result
     decl.symbol->is_initialized =
       (
         ok &&
-        value_type != NOX_NONE_VALUE &&
-        value_type != NOX_INVALID_VALUE
+        value_type != NOX_TYPE_NONE &&
+        value_type != NOX_TYPE_INVALID
       )
       ? NOX_BOOL_TRUE
       : NOX_BOOL_FALSE;
@@ -339,8 +339,8 @@ NoxObject_semantic_visit_result
   */
   if (decl.symbol != NULL &&
       !decl.symbol->explicit_type &&
-      value_type != NOX_INVALID_VALUE &&
-      value_type != NOX_NONE_VALUE) {
+      value_type != NOX_TYPE_INVALID &&
+      value_type != NOX_TYPE_NONE) {
     decl.symbol->declared_type = value_type;
   }
 

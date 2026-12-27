@@ -22,7 +22,7 @@ static inline NoxLangObject_var_value*
     v->ref_count = 1;
 
     // Deep copy pra strings
-    if (type == NOX_STRING_VALUE && value.v_string != NULL) {
+    if (type == NOX_TYPE_STRING && value.v_string != NULL) {
         v->data.v_string = strdup(value.v_string);
         if (v->data.v_string == NULL) {
             NOX_MEM_FREE(v);
@@ -41,7 +41,7 @@ static inline void
     if (v == NULL)
       { return; }
 
-    if (v->type == NOX_STRING_VALUE) {
+    if (v->type == NOX_TYPE_STRING) {
       NOX_MEM_FREE(v->data.v_string);
       v->data.v_string = NULL;
       return;

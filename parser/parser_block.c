@@ -25,7 +25,7 @@ NoxObject_dynamic_array* NoxParser_parse_block
   );
 
   // Blocos são iniciados por '{'
-  if (!NoxParser_expect(p, NOX_LBRACE, "expected \"{\""))
+  if (!NoxParser_expect(p, NOX_TOKEN_LBRACE, "expected \"{\""))
   { return NULL; }
 
   const NoxObject_token* opened_brace =
@@ -33,7 +33,7 @@ NoxObject_dynamic_array* NoxParser_parse_block
   NoxParser_advance(p, 1); // Consome '{'
 
   // unnecessary use of semicolon
-  if (NoxParser_match(p, NOX_SEMICOLON, 0)) {
+  if (NoxParser_match(p, NOX_TOKEN_SEMICOLON, 0)) {
     const NoxObject_token* t =
       NoxParser_peek(p, 0); // ';'
 
@@ -102,9 +102,9 @@ NoxObject_dynamic_array* NoxParser_parse_block
     return NULL;
   }
 
-  while (!NoxParser_match(p, NOX_RBRACE, 0)) {
+  while (!NoxParser_match(p, NOX_TOKEN_RBRACE, 0)) {
     NoxObject_AST_node* stmt = NULL;
-    if (NoxParser_match(p, NOX_EOF_TOKEN, 0)) {
+    if (NoxParser_match(p, NOX_TOKEN_EOF, 0)) {
       NOX_DEBUG_LOG(
         NOX_DEBUG_ERROR,
         "PARSER",
@@ -134,13 +134,13 @@ NoxObject_dynamic_array* NoxParser_parse_block
     }
 
     while (
-      NoxParser_match(p, NOX_NEW_LINE, 0) ||
-      NoxParser_match(p, NOX_SEMICOLON, 0)
+      NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0) ||
+      NoxParser_match(p, NOX_TOKEN_SEMICOLON, 0)
     ) { NoxParser_advance(p, 1); }
 
     // '}' fechando bloco -> para loop
-    if (NoxParser_match(p, NOX_RBRACE, 0)) { 
-        if (NoxParser_match(p, NOX_SEMICOLON, 1)) {
+    if (NoxParser_match(p, NOX_TOKEN_RBRACE, 0)) { 
+        if (NoxParser_match(p, NOX_TOKEN_SEMICOLON, 1)) {
           const NoxObject_token* t =
             NoxParser_peek(p,1);
 
@@ -161,29 +161,29 @@ NoxObject_dynamic_array* NoxParser_parse_block
       }
 
     if (
-      NoxParser_match(p, NOX_CONTINUE, 0) ||
-      NoxParser_match(p, NOX_BREAK, 0)
+      NoxParser_match(p, NOX_TOKEN_CONTINUE, 0) ||
+      NoxParser_match(p, NOX_TOKEN_BREAK, 0)
     ) { stmt = NoxParser_parse_jump(p); }
 
-    else if (NoxParser_match(p, NOX_LBRACE, 0))
+    else if (NoxParser_match(p, NOX_TOKEN_LBRACE, 0))
       { stmt = NoxParser_parse_block_node(p); }
 
     else if (
       (
-        NoxParser_match(p, NOX_IDENTIFIER, 0) &&
-        (NoxParser_match(p, NOX_INCREMENT, 1) ||
-         NoxParser_match(p, NOX_DECREMENT, 1))
+        NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 0) &&
+        (NoxParser_match(p, NOX_TOKEN_INCREMENT, 1) ||
+         NoxParser_match(p, NOX_TOKEN_DECREMENT, 1))
       )
       ||
       (
-        (NoxParser_match(p, NOX_INCREMENT, 0) ||
-         NoxParser_match(p, NOX_DECREMENT, 0)) &&
-        NoxParser_match(p, NOX_IDENTIFIER, 1)
+        (NoxParser_match(p, NOX_TOKEN_INCREMENT, 0) ||
+         NoxParser_match(p, NOX_TOKEN_DECREMENT, 0)) &&
+        NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 1)
       )
     ) { stmt = NoxParser_parse_incdec(p); }
 
     // token 'else' -> fecha bloco à força e dá erro
-    else if (NoxParser_match(p, NOX_ELSE, 0)) {
+    else if (NoxParser_match(p, NOX_TOKEN_ELSE, 0)) {
       NOX_DEBUG_LOG(
         NOX_DEBUG_ERROR,
         "PARSER",
@@ -214,27 +214,39 @@ NoxObject_dynamic_array* NoxParser_parse_block
 
 
     else if (
-      NoxParser_match(p, NOX_IDENTIFIER, 0) &&
+      NoxParser_match(p, NOX_TOKEN_DECL, 0) &&
       (
-        NoxParser_match(p, NOX_ASSIGN, 1) ||
+        NoxParser_match(p, NOX_TOKEN_CONST_MOD, 1) ||
+        NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 1)
+      )
+    ) {
+      stmt = NoxParser_parse_decl(p);
+    }
+
+
+
+    else if (
+      NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 0) &&
+      (
+        NoxParser_match(p, NOX_TOKEN_ASSIGN, 1) ||
         NoxParser_is_assign_operator(
           NoxParser_peek(p, 1),
           0, 1, 1, 1, 1, 1
         ) ||
-        NoxParser_match(p, NOX_PIPE, 1)
+        NoxParser_match(p, NOX_TOKEN_PIPE, 1)
       )
     ) {
       stmt = NoxParser_parse_assignment(p);
     }
 
-    else if (NoxParser_match(p, NOX_LITERAL, 0))
+    else if (NoxParser_match(p, NOX_TOKEN_LITERAL, 0))
     { 
       if (
           NoxParser_peek(p, 0)->literal_type == 
-            NOX_VALUE_INT_LITERAL 
+            NOX_TOKEN_LIT_INT 
         ||
           NoxParser_peek(p, 0)->literal_type ==
-            NOX_VALUE_FLOAT_LITERAL
+            NOX_TOKEN_LIT_FLOAT
         ) {
         NOX_DEBUG_LOG(NOX_DEBUG_INFO,
           "PARSER",
@@ -247,16 +259,16 @@ NoxObject_dynamic_array* NoxParser_parse_block
       // Null is handled as a plain literal, like strings and booleans.
       else if (
         NoxParser_peek(p, 0)->literal_type ==
-          NOX_VALUE_STRING_LITERAL
+          NOX_TOKEN_LIT_STRING
         ||
         NoxParser_peek(p, 0)->literal_type ==
-          NOX_VALUE_TRUE
+          NOX_TOKEN_LIT_TRUE
         ||
         NoxParser_peek(p, 0)->literal_type ==
-          NOX_VALUE_FALSE
+          NOX_TOKEN_LIT_FALSE
         ||
         NoxParser_peek(p, 0)->literal_type ==
-          NOX_VALUE_NULL_LITERAL
+          NOX_TOKEN_LIT_NULL
       ) {
         NOX_DEBUG_LOG(NOX_DEBUG_INFO,
           "PARSER",
@@ -286,14 +298,14 @@ NoxObject_dynamic_array* NoxParser_parse_block
       }
     }
 
-    else if (NoxParser_match(p, NOX_IF, 0)) {
+    else if (NoxParser_match(p, NOX_TOKEN_IF, 0)) {
       NOX_DEBUG_LOG(NOX_DEBUG_INFO,
         "PARSER",
         "parse_block",
-        "iniciando 'parse_condition'\n"
+        "iniciando 'parse_if'\n"
       );
 
-      stmt = NoxParser_parse_condition(p); 
+      stmt = NoxParser_parse_if(p); 
     }
 
     else {
@@ -341,7 +353,7 @@ NoxObject_AST_node* NoxParser_parse_block_node
     "iniciado\n"
   );
 
-  if (!NoxParser_match(p, NOX_LBRACE, 0)) {
+  if (!NoxParser_match(p, NOX_TOKEN_LBRACE, 0)) {
     NOX_DEBUG_LOG(
       NOX_DEBUG_ERROR,
       "PARSER",
@@ -423,11 +435,11 @@ void NoxParser_skip_unclosed_block
   );
 
   while (
-    !NoxParser_match(p, NOX_RBRACE, 0) &&
-    !NoxParser_match(p, NOX_EOF_TOKEN, 0)
+    !NoxParser_match(p, NOX_TOKEN_RBRACE, 0) &&
+    !NoxParser_match(p, NOX_TOKEN_EOF, 0)
   ) { NoxParser_advance(p, 0); }
 
-  if (NoxParser_match(p, NOX_RBRACE, 0))
+  if (NoxParser_match(p, NOX_TOKEN_RBRACE, 0))
     { NoxParser_advance(p, 0); }
 
   /*

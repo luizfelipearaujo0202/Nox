@@ -10,17 +10,12 @@
 #include "bc_aux.h"
 #include "bc_cond.h"
 #include "bc_flow.h"
+#include "bc_expr.h"
 
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-static inline Nox_BooleanType
-NoxBCCompiler_compile_binary(const NoxObject_AST_node* n);
-
-static inline Nox_BooleanType
-NoxBCCompiler_compile_unary(const NoxObject_AST_node* n);
 
 static inline Nox_BooleanType
   NoxBCCompiler_compile_literal
@@ -64,7 +59,7 @@ static inline Nox_BooleanType
     n->data.token->start
   );
 
-  if (n->data.token->type == NOX_MINUS) {
+  if (n->data.token->type == NOX_TOKEN_MINUS) {
     size = snprintf(
       NULL, 0,
       "%.*s",
@@ -75,7 +70,7 @@ static inline Nox_BooleanType
 
   char buffer[size + 1];
 
-  if (n->data.token->type == NOX_MINUS) {
+  if (n->data.token->type == NOX_TOKEN_MINUS) {
     snprintf(
       buffer,
       sizeof(buffer),
@@ -96,37 +91,37 @@ static inline Nox_BooleanType
 
 
   switch (n->data.token->literal_type) {
-    case NOX_VALUE_TRUE: {
+    case NOX_TOKEN_LIT_TRUE: {
       instr.first.type = NOX_BC_OPERAND_BOOL;
       instr.first.data.boolean.value = NOX_BOOL_TRUE;
     } break;
 
-    case NOX_VALUE_FALSE: {
+    case NOX_TOKEN_LIT_FALSE: {
       instr.first.type = NOX_BC_OPERAND_BOOL;
       instr.first.data.boolean.value = NOX_BOOL_FALSE;
     } break;
 
-    case NOX_VALUE_INT_LITERAL: {
+    case NOX_TOKEN_LIT_INT: {
       instr.first.type = NOX_BC_OPERAND_INTEGER;
       instr.first.data.integer.value = strtol(buffer, NULL, 10);
     } break;
 
-    case NOX_VALUE_FLOAT_LITERAL: {
+    case NOX_TOKEN_LIT_FLOAT: {
       instr.first.type = NOX_BC_OPERAND_FLOATING;
       instr.first.data.floating.value = strtod(buffer, NULL);
     } break;
 
-    case NOX_VALUE_STRING_LITERAL: {
+    case NOX_TOKEN_LIT_STRING: {
       instr.first.type = NOX_BC_OPERAND_STRING;
       instr.first.data.string.value = buffer;
     } break;
 
-    case NOX_VALUE_NULL_LITERAL: {
+    case NOX_TOKEN_LIT_NULL: {
       instr.first.type = NOX_BC_OPERAND_NULL;
       instr.first.data.null.value = NOX_BOOL_TRUE;
     } break;
 
-    case NOX_VALUE_NONE: {
+    case NOX_TOKEN_LIT_NONE: {
       instr.first.type = NOX_BC_OPERAND_NONE;
       instr.first.data.none.value = NOX_BOOL_TRUE;
     } break;
@@ -147,7 +142,7 @@ static inline Nox_BooleanType
     return NOX_BOOL_FALSE;
   }
 
-  if (n->data.token->type == NOX_MINUS) {
+  if (n->data.token->type == NOX_TOKEN_MINUS) {
     NoxObject_bc_instr op;
     memset(&op, 0, sizeof(op));
 
@@ -302,6 +297,9 @@ NoxBCCompiler_compile_node
 
     case NOX_AST_IF:
       return NoxBCCompiler_compile_if_statement(n);
+
+    case NOX_AST_FOR:
+      return NoxBCCompiler_compile_for_statement(n);
 
     case NOX_AST_WHILE:
       return NoxBCCompiler_compile_while_statement(n);

@@ -11,6 +11,7 @@
 #include "../aux_files/debug.h"
 #include "../aux_files/globals.h"
 
+
 /*==========================================
 =========== EVALUATION FUNCTIONS ===========
 ==========================================*/
@@ -65,10 +66,10 @@ static inline NoxObject_semantic_result
     eval.result = NOX_BOOL_TRUE;
 
     if (
-      node->data.token->literal_type != NOX_VALUE_TRUE &&
-      node->data.token->literal_type != NOX_VALUE_FALSE &&
-      node->data.token->literal_type != NOX_VALUE_INT_LITERAL &&
-      node->data.token->literal_type != NOX_VALUE_FLOAT_LITERAL
+      node->data.token->literal_type != NOX_TOKEN_LIT_TRUE &&
+      node->data.token->literal_type != NOX_TOKEN_LIT_FALSE &&
+      node->data.token->literal_type != NOX_TOKEN_LIT_INT &&
+      node->data.token->literal_type != NOX_TOKEN_LIT_FLOAT
     ) {
       const NoxObject_token* t =
         node->data.token;
@@ -243,12 +244,12 @@ static inline NoxObject_semantic_result
     eval.had_fatal = NOX_BOOL_FALSE;
 
     switch (node->data.token->literal_type) {
-      case NOX_VALUE_TRUE: break;
-      case NOX_VALUE_FALSE: break;
-      case NOX_VALUE_INT_LITERAL: break;
-      case NOX_VALUE_FLOAT_LITERAL: break;
-      case NOX_VALUE_STRING_LITERAL:  break;
-      case NOX_VALUE_NULL_LITERAL: break;
+      case NOX_TOKEN_LIT_TRUE: break;
+      case NOX_TOKEN_LIT_FALSE: break;
+      case NOX_TOKEN_LIT_INT: break;
+      case NOX_TOKEN_LIT_FLOAT: break;
+      case NOX_TOKEN_LIT_STRING:  break;
+      case NOX_TOKEN_LIT_NULL: break;
 
       default: {
         if (!NoxSemantic_create_error(

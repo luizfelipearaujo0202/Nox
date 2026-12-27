@@ -107,8 +107,8 @@ static inline Nox_BooleanType
   NoxSemantic_type_is_number
   (Nox_ValueType type) {
   return (
-    type == NOX_INT_VALUE ||
-    type == NOX_FLOAT_VALUE
+    type == NOX_TYPE_INT ||
+    type == NOX_TYPE_FLOAT
   ) ? NOX_BOOL_TRUE : NOX_BOOL_FALSE;
 }
 
@@ -121,7 +121,7 @@ static inline Nox_ValueType
       "node = NULL\n"
     );
 
-    return NOX_INVALID_VALUE;
+    return NOX_TYPE_INVALID;
   }
 
   switch (node->type) {
@@ -132,35 +132,35 @@ static inline Nox_ValueType
           "literal token = NULL\n"
         );
 
-        return NOX_INVALID_VALUE;
+        return NOX_TYPE_INVALID;
       }
 
       switch (node->data.token->literal_type) {
-        case NOX_VALUE_INT_LITERAL:
-          return NOX_INT_VALUE;
+        case NOX_TOKEN_LIT_INT:
+          return NOX_TYPE_INT;
 
-        case NOX_VALUE_FLOAT_LITERAL: 
-          return NOX_FLOAT_VALUE;
+        case NOX_TOKEN_LIT_FLOAT: 
+          return NOX_TYPE_FLOAT;
 
-        case NOX_VALUE_STRING_LITERAL:
-          return NOX_STRING_VALUE;
+        case NOX_TOKEN_LIT_STRING:
+          return NOX_TYPE_STRING;
 
-        case NOX_VALUE_TRUE:     // fallthrough
-        case NOX_VALUE_FALSE:// <-- to here
-          return NOX_BOOL_VALUE;
+        case NOX_TOKEN_LIT_TRUE:     // fallthrough
+        case NOX_TOKEN_LIT_FALSE:// <-- to here
+          return NOX_TYPE_BOOL;
         
-        case NOX_VALUE_NULL_LITERAL:
-          return NOX_NULL_VALUE;
+        case NOX_TOKEN_LIT_NULL:
+          return NOX_TYPE_NULL;
 
-        case NOX_VALUE_NONE:
-          return NOX_NONE_VALUE;
+        case NOX_TOKEN_LIT_NONE:
+          return NOX_TYPE_NONE;
 
         default:
           NOX_SEMANTIC_DEBUG_LOG(
             NOX_DEBUG_FATAL,
             "tipo literal desconhecido\n"
           );
-          return NOX_INVALID_VALUE;
+          return NOX_TYPE_INVALID;
       }
     }
 
@@ -171,7 +171,7 @@ static inline Nox_ValueType
           "identifier token = NULL\n"
         );
 
-        return NOX_INVALID_VALUE;
+        return NOX_TYPE_INVALID;
       }
 
       NoxObject_semantic_search_result search =
@@ -183,7 +183,7 @@ static inline Nox_ValueType
           "fatal detectado durante busca do identifier\n"
         );
 
-        return NOX_INVALID_VALUE;
+        return NOX_TYPE_INVALID;
       }
 
       if (!search.found) {
@@ -192,7 +192,7 @@ static inline Nox_ValueType
           "identifier não encontrado\n"
         );
 
-        return NOX_INVALID_VALUE;
+        return NOX_TYPE_INVALID;
       }
 
       return search.symbol->declared_type;
@@ -206,7 +206,7 @@ static inline Nox_ValueType
           "binary com operando NULL\n"
         );
 
-        return NOX_INVALID_VALUE;
+        return NOX_TYPE_INVALID;
       }
 
       const Nox_ValueType left =
@@ -215,48 +215,48 @@ static inline Nox_ValueType
       const Nox_ValueType right =
         NoxSemantic_get_type(node->data.binary.right);
 
-      if (left == NOX_INVALID_VALUE ||
-          right == NOX_INVALID_VALUE) {
-        return NOX_INVALID_VALUE;
+      if (left == NOX_TYPE_INVALID ||
+          right == NOX_TYPE_INVALID) {
+        return NOX_TYPE_INVALID;
       }
 
       switch (node->data.binary.op) {
         /* Comparação e lógica sempre produzem bool */
-        case NOX_AST_EQUAL:
-        case NOX_AST_NOT_EQUAL:
-        case NOX_AST_LESS:
-        case NOX_AST_GREATER:
-        case NOX_AST_LESS_EQUAL:
-        case NOX_AST_GREATER_EQUAL:
-        case NOX_AST_AND:
-        case NOX_AST_OR:
-          return NOX_BOOL_VALUE;
+        case NOX_AST_OP_EQUAL:
+        case NOX_AST_OP_NOT_EQUAL:
+        case NOX_AST_OP_LESS:
+        case NOX_AST_OP_GREATER:
+        case NOX_AST_OP_LESS_EQUAL:
+        case NOX_AST_OP_GREATER_EQUAL:
+        case NOX_AST_OP_AND:
+        case NOX_AST_OP_OR:
+          return NOX_TYPE_BOOL;
 
         /* Módulo é sempre inteiro (executor trunca) */
-        case NOX_AST_MODULE:
+        case NOX_AST_OP_MODULE:
           if (!NoxSemantic_type_is_number(left) ||
               !NoxSemantic_type_is_number(right)) {
-            return NOX_INVALID_VALUE;
+            return NOX_TYPE_INVALID;
           }
-          return NOX_INT_VALUE;
+          return NOX_TYPE_INT;
 
         /* Aritmética: float contamina, senão int */
-        case NOX_AST_PLUS:
-        case NOX_AST_MINUS:
-        case NOX_AST_MULTIPLY:
-        case NOX_AST_DIVIDE:
+        case NOX_AST_OP_PLUS:
+        case NOX_AST_OP_MINUS:
+        case NOX_AST_OP_MULTIPLY:
+        case NOX_AST_OP_DIVIDE:
           if (!NoxSemantic_type_is_number(left) ||
               !NoxSemantic_type_is_number(right)) {
-            return NOX_INVALID_VALUE;
+            return NOX_TYPE_INVALID;
           }
 
           return (
-            left == NOX_FLOAT_VALUE ||
-            right == NOX_FLOAT_VALUE
-          ) ? NOX_FLOAT_VALUE : NOX_INT_VALUE;
+            left == NOX_TYPE_FLOAT ||
+            right == NOX_TYPE_FLOAT
+          ) ? NOX_TYPE_FLOAT : NOX_TYPE_INT;
 
         default:
-          return NOX_INVALID_VALUE;
+          return NOX_TYPE_INVALID;
       }
     }
 
@@ -267,33 +267,33 @@ static inline Nox_ValueType
           "unary com operando NULL\n"
         );
 
-        return NOX_INVALID_VALUE;
+        return NOX_TYPE_INVALID;
       }
 
       const Nox_ValueType operand =
         NoxSemantic_get_type(node->data.unary.operation);
 
-      if (operand == NOX_INVALID_VALUE ||
-          operand == NOX_NONE_VALUE) {
-        return NOX_INVALID_VALUE;
+      if (operand == NOX_TYPE_INVALID ||
+          operand == NOX_TYPE_NONE) {
+        return NOX_TYPE_INVALID;
       }
 
       switch (node->data.unary.operand) {
         /* '!' sempre produz bool */
-        case NOX_AST_NOT:
-          return NOX_BOOL_VALUE;
+        case NOX_AST_OP_NOT:
+          return NOX_TYPE_BOOL;
 
         /* '-' preserva float; o resto vira int */
-        case NOX_AST_MINUS:
+        case NOX_AST_OP_MINUS:
           if (!NoxSemantic_type_is_number(operand)) {
-            return NOX_INVALID_VALUE;
+            return NOX_TYPE_INVALID;
           }
 
-          return operand == NOX_FLOAT_VALUE
-            ? NOX_FLOAT_VALUE : NOX_INT_VALUE;
+          return operand == NOX_TYPE_FLOAT
+            ? NOX_TYPE_FLOAT : NOX_TYPE_INT;
 
         default:
-          return NOX_INVALID_VALUE;
+          return NOX_TYPE_INVALID;
       }
     }
 
@@ -305,7 +305,7 @@ static inline Nox_ValueType
           "assignment com campo NULL\n"
         );
 
-        return NOX_INVALID_VALUE;
+        return NOX_TYPE_INVALID;
       }
 
       /* Com tipo explícito, o tipo é o declarado */
@@ -320,6 +320,6 @@ static inline Nox_ValueType
     }
 
     default:
-      return NOX_INVALID_VALUE;
+      return NOX_TYPE_INVALID;
   }
 }

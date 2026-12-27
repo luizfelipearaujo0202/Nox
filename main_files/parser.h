@@ -129,7 +129,7 @@ static inline NoxObject_AST_program*
     NoxDebug_show_token(debug_token),
     NoxDebug_token_type_name(
       debug_token != NULL 
-      ? debug_token->type : NOX_EOF_TOKEN
+      ? debug_token->type : NOX_TOKEN_EOF
     )
   );
 
@@ -182,7 +182,7 @@ static inline NoxObject_AST_program*
   );
   while (
     NoxParser_peek(p, 0) != NULL &&
-    NoxParser_peek(p, 0)->type != NOX_EOF_TOKEN
+    NoxParser_peek(p, 0)->type != NOX_TOKEN_EOF
   ) {
     char token[128];
     snprintf(
@@ -199,8 +199,8 @@ static inline NoxObject_AST_program*
       NoxDebug_show_token(NoxParser_peek(p, 0)),
       (token[0] == '\n' ? "\\n" : token)
     );
-    if (NoxParser_match(p, NOX_NEW_LINE, 0) ||
-        NoxParser_match(p, NOX_SEMICOLON, 0)) {
+    if (NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0) ||
+        NoxParser_match(p, NOX_TOKEN_SEMICOLON, 0)) {
       NoxParser_advance(p, 0);
       continue;
     }
@@ -208,15 +208,15 @@ static inline NoxObject_AST_program*
     NoxObject_AST_node* node = NULL;
     if (
       (
-        NoxParser_match(p, NOX_IDENTIFIER, 0) &&
-        (NoxParser_match(p, NOX_INCREMENT, 1) ||
-         NoxParser_match(p, NOX_DECREMENT, 1))
+        NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 0) &&
+        (NoxParser_match(p, NOX_TOKEN_INCREMENT, 1) ||
+         NoxParser_match(p, NOX_TOKEN_DECREMENT, 1))
       )
       ||
       (
-        (NoxParser_match(p, NOX_INCREMENT, 0) ||
-         NoxParser_match(p, NOX_DECREMENT, 0)) &&
-        NoxParser_match(p, NOX_IDENTIFIER, 1)
+        (NoxParser_match(p, NOX_TOKEN_INCREMENT, 0) ||
+         NoxParser_match(p, NOX_TOKEN_DECREMENT, 0)) &&
+        NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 1)
       )
     ) {
       NOX_DEBUG_LOG(
@@ -229,10 +229,10 @@ static inline NoxObject_AST_program*
     }
 
     else if (
-      NoxParser_match(p, NOX_DECL, 0) &&
+      NoxParser_match(p, NOX_TOKEN_DECL, 0) &&
       (
-        NoxParser_match(p, NOX_CONST_MOD, 1) ||
-        NoxParser_match(p, NOX_IDENTIFIER, 1)
+        NoxParser_match(p, NOX_TOKEN_CONST_MOD, 1) ||
+        NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 1)
       )
     ) {
       NOX_DEBUG_LOG(
@@ -245,16 +245,16 @@ static inline NoxObject_AST_program*
     }
 
     else if (
-      ( NoxParser_match(p, NOX_CONST_MOD, 0) &&
-        NoxParser_match(p, NOX_IDENTIFIER, 1) ) ||
+      ( NoxParser_match(p, NOX_TOKEN_CONST_MOD, 0) &&
+        NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 1) ) ||
       (
-        NoxParser_match(p, NOX_IDENTIFIER, 0) &&
+        NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 0) &&
         (
           NoxParser_is_assign_operator(
             NoxParser_peek(p, 1),
             1, 1, 1, 1, 1, 1
           ) ||
-          NoxParser_match(p, NOX_PIPE, 1)
+          NoxParser_match(p, NOX_TOKEN_PIPE, 1)
         )
       )
     ) { 
@@ -268,10 +268,10 @@ static inline NoxObject_AST_program*
     }
 
     // Numeric literals share the expression path with parse_block.
-    else if (p->tokens[p->pos].type == NOX_LITERAL &&
+    else if (p->tokens[p->pos].type == NOX_TOKEN_LITERAL &&
     (
-      p->tokens[p->pos].literal_type == NOX_VALUE_INT_LITERAL ||
-      p->tokens[p->pos].literal_type == NOX_VALUE_FLOAT_LITERAL
+      p->tokens[p->pos].literal_type == NOX_TOKEN_LIT_INT ||
+      p->tokens[p->pos].literal_type == NOX_TOKEN_LIT_FLOAT
     ))
     { 
       NOX_DEBUG_LOG(
@@ -283,7 +283,7 @@ static inline NoxObject_AST_program*
       node = NoxParser_parse_expression(p); 
     }
 
-    else if (p->tokens[p->pos].type == NOX_IF) {
+    else if (p->tokens[p->pos].type == NOX_TOKEN_IF) {
       NOX_DEBUG_LOG(
         NOX_DEBUG_TRACE,
         "PARSER",
@@ -291,10 +291,10 @@ static inline NoxObject_AST_program*
         "iniciando 'parse_condition'\n"
       );
 
-      node = NoxParser_parse_condition(p); 
+      node = NoxParser_parse_if(p); 
     }
 
-    else if (p->tokens[p->pos].type == NOX_LBRACE) {
+    else if (p->tokens[p->pos].type == NOX_TOKEN_LBRACE) {
       NOX_DEBUG_LOG(
         NOX_DEBUG_TRACE,
         "PARSER",
@@ -305,7 +305,7 @@ static inline NoxObject_AST_program*
       node = NoxParser_parse_block_node(p);
     }
 
-    else if (p->tokens[p->pos].type == NOX_FOR) {
+    else if (p->tokens[p->pos].type == NOX_TOKEN_FOR) {
       NOX_DEBUG_LOG(
         NOX_DEBUG_TRACE,
         "PARSER",
@@ -316,7 +316,7 @@ static inline NoxObject_AST_program*
       node = NoxParser_parse_for(p);
     }
 
-    else if (p->tokens[p->pos].type == NOX_WHILE) {
+    else if (p->tokens[p->pos].type == NOX_TOKEN_WHILE) {
       NOX_DEBUG_LOG(
         NOX_DEBUG_TRACE,
         "PARSER",
@@ -355,13 +355,13 @@ static inline NoxObject_AST_program*
 
         if (p->diagnostic) {
           while (
-            !NoxParser_match(p, NOX_NEW_LINE, 0) &&
-            !NoxParser_match(p, NOX_RBRACE, 0) &&
-            !NoxParser_match(p, NOX_EOF_TOKEN, 0) &&
-            !NoxParser_match(p, NOX_SEMICOLON, 0)
+            !NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0) &&
+            !NoxParser_match(p, NOX_TOKEN_RBRACE, 0) &&
+            !NoxParser_match(p, NOX_TOKEN_EOF, 0) &&
+            !NoxParser_match(p, NOX_TOKEN_SEMICOLON, 0)
           ) { NoxParser_advance(p, 0); }
           
-          if (!NoxParser_match(p, NOX_EOF_TOKEN, 0))
+          if (!NoxParser_match(p, NOX_TOKEN_EOF, 0))
             { NoxParser_advance(p, 0); }
           continue;
         }

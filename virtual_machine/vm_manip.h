@@ -68,29 +68,29 @@ NoxVM_instr_push() {
 
   switch (instr->first.type) {
     case NOX_BC_OPERAND_BOOL: {
-      v.type = NOX_BOOL_VALUE;
+      v.type = NOX_TYPE_BOOL;
       v.data.boolean = instr->first.data.boolean.value;
     } break;
 
     case NOX_BC_OPERAND_INTEGER: {
-      v.type = NOX_INT_VALUE;
+      v.type = NOX_TYPE_INT;
       v.data.integer = instr->first.data.integer.value;
     } break;
 
     case NOX_BC_OPERAND_FLOATING: {
-      v.type = NOX_FLOAT_VALUE;
+      v.type = NOX_TYPE_FLOAT;
       v.data.floating = instr->first.data.floating.value;
     } break;
 
     case NOX_BC_OPERAND_STRING: {
-      v.type = NOX_STRING_VALUE;
+      v.type = NOX_TYPE_STRING;
       // copies only the pointer because
       // value push deep-copy it
       v.data.string = instr->first.data.string.value;
     } break;
 
     case NOX_BC_OPERAND_NULL: {
-      v.type = NOX_NULL_VALUE;
+      v.type = NOX_TYPE_NULL;
       v.data.null = NOX_BOOL_TRUE;
     } break;
 
@@ -221,23 +221,23 @@ NoxVM_instr_store() {
 
   NoxLangObject_var_value_data var_v_data;
   switch (value->type) {
-    case NOX_INT_VALUE: 
+    case NOX_TYPE_INT: 
       var_v_data.v_int = value->data.integer;
       break;
 
-    case NOX_FLOAT_VALUE:
+    case NOX_TYPE_FLOAT:
       var_v_data.v_float = value->data.floating;
       break;
 
-    case NOX_BOOL_VALUE:
+    case NOX_TYPE_BOOL:
       var_v_data.v_bool = value->data.boolean;
       break;
 
-    case NOX_STRING_VALUE:  
+    case NOX_TYPE_STRING:  
       var_v_data.v_string = (char*)value->data.string;
       break;
 
-    case NOX_NULL_VALUE:
+    case NOX_TYPE_NULL:
       var_v_data.v_null = value->data.null;
       break;
 
@@ -272,7 +272,7 @@ NoxVM_instr_store() {
       instr->first.data.identifier,
       var_value,
       NOX_BOOL_FALSE,
-      NOX_NONE_VALUE,
+      NOX_TYPE_NONE,
       NULL
     );
 
@@ -423,23 +423,23 @@ NoxVM_instr_load() {
   v.type = var->value->type;
 
   switch (var->value->type) {
-    case NOX_INT_VALUE: 
+    case NOX_TYPE_INT: 
       v.data.integer = var->value->data.v_int;
       break;
 
-    case NOX_FLOAT_VALUE:
+    case NOX_TYPE_FLOAT:
       v.data.floating = var->value->data.v_float;
       break;
 
-    case NOX_BOOL_VALUE:
+    case NOX_TYPE_BOOL:
       v.data.boolean = var->value->data.v_bool;
       break;
 
-    case NOX_STRING_VALUE:  
+    case NOX_TYPE_STRING:  
       v.data.string = var->value->data.v_string;
       break;
 
-    case NOX_NULL_VALUE:
+    case NOX_TYPE_NULL:
       v.data.null = var->value->data.v_null;
       break;
 

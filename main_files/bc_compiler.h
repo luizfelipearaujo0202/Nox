@@ -90,6 +90,10 @@ NoxBCCompiler_compile(const NoxObject_AST_program* p) {
         res = NoxBCCompiler_compile_if_statement(node);
         break;
 
+      case NOX_AST_FOR:
+        res = NoxBCCompiler_compile_for_statement(node);
+        break;
+
       case NOX_AST_WHILE:
         res = NoxBCCompiler_compile_while_statement(node);
         break;

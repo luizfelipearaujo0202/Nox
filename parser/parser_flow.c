@@ -45,7 +45,7 @@ NoxObject_AST_node* NoxParser_parse_jump
         t->column,
         t->column + t->length,
         "\"%s\" outside loop",
-        t->type == NOX_BREAK ? "break" : "continue"
+        t->type == NOX_TOKEN_BREAK ? "break" : "continue"
       )
     );
     return NULL;
@@ -68,7 +68,7 @@ NoxObject_AST_node* NoxParser_parse_jump
     return NULL;
   }
 
-  node->type = (t->type == NOX_BREAK) 
+  node->type = (t->type == NOX_TOKEN_BREAK) 
     ? NOX_AST_BREAK 
     : NOX_AST_CONTINUE;
 
@@ -91,7 +91,7 @@ NoxObject_AST_node* NoxParser_parse_while
     "iniciado\n"
   );
 
-  if (!NoxParser_match(p, NOX_WHILE, 0)) {
+  if (!NoxParser_match(p, NOX_TOKEN_WHILE, 0)) {
     NOX_DEBUG_LOG(
       NOX_DEBUG_ERROR,
       "PARSER",
@@ -109,9 +109,9 @@ NoxObject_AST_node* NoxParser_parse_while
   NoxParser_jump_newlines(p);
 
   if (
-      NoxParser_match(p, NOX_LBRACE, 0) ||
-      NoxParser_match(p, NOX_EOF_TOKEN, 0) ||
-      NoxParser_match(p, NOX_NEW_LINE, 0)
+      NoxParser_match(p, NOX_TOKEN_LBRACE, 0) ||
+      NoxParser_match(p, NOX_TOKEN_EOF, 0) ||
+      NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0)
     ) {
     NoxError_free(
     NoxParser_create_error(
@@ -194,7 +194,7 @@ NoxObject_AST_node* NoxParser_parse_for
     NOX_DEBUG_INFO, "started\n"
   );
 
-  if (!NoxParser_match(p, NOX_FOR, 0)) {
+  if (!NoxParser_match(p, NOX_TOKEN_FOR, 0)) {
     NOX_PARSER_DEBUG_LOG(
       NOX_DEBUG_FATAL, 
       "token != FOR\n"
@@ -219,9 +219,9 @@ NoxObject_AST_node* NoxParser_parse_for
   NoxParser_jump_newlines(p);
 
   if (
-      NoxParser_match(p, NOX_LBRACE, 0) ||
-      NoxParser_match(p, NOX_EOF_TOKEN, 0) ||
-      NoxParser_match(p, NOX_NEW_LINE, 0)
+      NoxParser_match(p, NOX_TOKEN_LBRACE, 0) ||
+      NoxParser_match(p, NOX_TOKEN_EOF, 0) ||
+      NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0)
     ) {
     NoxError_free(
     NoxParser_create_error(
@@ -238,10 +238,10 @@ NoxObject_AST_node* NoxParser_parse_for
   }
 
   /* --- --- (init) */
-  if (!NoxParser_match(p, NOX_SEMICOLON, 0) &&
-      !NoxParser_match(p, NOX_IDENTIFIER, 0) &&
-      (!NoxParser_match(p, NOX_PIPE, 1) &&
-       !NoxParser_match(p, NOX_ASSIGN, 1))) {
+  if (!NoxParser_match(p, NOX_TOKEN_SEMICOLON, 0) &&
+      !NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 0) &&
+      (!NoxParser_match(p, NOX_TOKEN_PIPE, 1) &&
+       !NoxParser_match(p, NOX_TOKEN_ASSIGN, 1))) {
     NoxError_free(
       NoxParser_create_error(
         p, NULL,
@@ -259,7 +259,7 @@ NoxObject_AST_node* NoxParser_parse_for
 
   /* Init can be NULL: for ;<cond>;<increment> {...} */
   NoxObject_AST_node* init = NULL;
-  if (!NoxParser_match(p, NOX_SEMICOLON, 0)) {
+  if (!NoxParser_match(p, NOX_TOKEN_SEMICOLON, 0)) {
     init = NoxParser_parse_assignment(p);
 
     if (init == NULL) {
@@ -267,9 +267,9 @@ NoxObject_AST_node* NoxParser_parse_for
     }
   }
 
-  if (!NoxParser_match(p, NOX_NEW_LINE, 0)) {
+  if (!NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0)) {
     if (!NoxParser_expect(
-        p, NOX_SEMICOLON,
+        p, NOX_TOKEN_SEMICOLON,
         "expected \";\" after initialization in for statement"
       )) { NoxParser_ast_free(init); return NULL; }
   }
@@ -281,16 +281,16 @@ NoxObject_AST_node* NoxParser_parse_for
   /* --- --- (condition) */
   /* Condition can be NULL: for <init>;;>increment> {...} */
   NoxObject_AST_node* cond = NULL;
-  if (!NoxParser_match(p, NOX_SEMICOLON, 0)) {
+  if (!NoxParser_match(p, NOX_TOKEN_SEMICOLON, 0)) {
     cond = NoxParser_parse_logical_or(p);
 
     if (cond == NULL)
       { NoxParser_ast_free(init); return NULL; }
   }
 
-  if (!NoxParser_match(p, NOX_NEW_LINE, 0)) {
+  if (!NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0)) {
     if (!NoxParser_expect(
-        p, NOX_SEMICOLON,
+        p, NOX_TOKEN_SEMICOLON,
         "expected \";\" after condition in for statement"
       )) {
       NoxParser_ast_free(init);
@@ -307,21 +307,21 @@ NoxObject_AST_node* NoxParser_parse_for
   NoxObject_AST_node* inc = NULL;
 
   if (
-      !NoxParser_match(p, NOX_LBRACE, 0) &&
-      !NoxParser_match(p, NOX_EOF_TOKEN, 0) &&
-      !NoxParser_match(p, NOX_NEW_LINE, 0)
+      !NoxParser_match(p, NOX_TOKEN_LBRACE, 0) &&
+      !NoxParser_match(p, NOX_TOKEN_EOF, 0) &&
+      !NoxParser_match(p, NOX_TOKEN_NEW_LINE, 0)
     ) {
     if (
       (
-        NoxParser_match(p, NOX_IDENTIFIER, 0) &&
-        (NoxParser_match(p, NOX_INCREMENT, 1) ||
-         NoxParser_match(p, NOX_DECREMENT, 1))
+        NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 0) &&
+        (NoxParser_match(p, NOX_TOKEN_INCREMENT, 1) ||
+         NoxParser_match(p, NOX_TOKEN_DECREMENT, 1))
       )
       ||
       (
-        (NoxParser_match(p, NOX_INCREMENT, 0) ||
-         NoxParser_match(p, NOX_DECREMENT, 0)) &&
-        NoxParser_match(p, NOX_IDENTIFIER, 1)
+        (NoxParser_match(p, NOX_TOKEN_INCREMENT, 0) ||
+         NoxParser_match(p, NOX_TOKEN_DECREMENT, 0)) &&
+        NoxParser_match(p, NOX_TOKEN_IDENTIFIER, 1)
       )
     ) { inc = NoxParser_parse_incdec(p); }
 
@@ -337,7 +337,7 @@ NoxObject_AST_node* NoxParser_parse_for
   NoxParser_jump_newlines(p);
 
   // unnecessary use of semicolon
-  if (NoxParser_match(p, NOX_SEMICOLON, 0)) {
+  if (NoxParser_match(p, NOX_TOKEN_SEMICOLON, 0)) {
     const NoxObject_token* t =
       NoxParser_peek(p, 0); // ';'
 

@@ -27,11 +27,11 @@ static int NoxVM_cmp_values(
 
   if (
     (
-      x1->type == NOX_INT_VALUE
+      x1->type == NOX_TYPE_INT
       ? x1->data.integer
       : x1->data.floating
     ) > (
-      x2->type == NOX_INT_VALUE
+      x2->type == NOX_TYPE_INT
       ? x2->data.integer
       : x2->data.floating
     )
@@ -39,11 +39,11 @@ static int NoxVM_cmp_values(
 
   else if(
     (
-      x1->type == NOX_INT_VALUE
+      x1->type == NOX_TYPE_INT
       ? x1->data.integer
       : x1->data.floating
     ) < (
-      x2->type == NOX_INT_VALUE
+      x2->type == NOX_TYPE_INT
       ? x2->data.integer
       : x2->data.floating
     )
@@ -79,8 +79,8 @@ NoxVM_instr_expr_arithmetic
     return NOX_BOOL_FALSE;
   }
 
-  if (value2->type != NOX_INT_VALUE &&
-      value2->type != NOX_FLOAT_VALUE) {
+  if (value2->type != NOX_TYPE_INT &&
+      value2->type != NOX_TYPE_FLOAT) {
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "invalid value 2: type %s\n",
@@ -104,8 +104,8 @@ NoxVM_instr_expr_arithmetic
       return NOX_BOOL_FALSE;
     }
 
-    if (value1->type != NOX_INT_VALUE &&
-        value1->type != NOX_FLOAT_VALUE) {
+    if (value1->type != NOX_TYPE_INT &&
+        value1->type != NOX_TYPE_FLOAT) {
       NOX_VM_DEBUG_LOG(
         NOX_DEBUG_FATAL,
         "invalid value 1: type %s\n",
@@ -120,92 +120,92 @@ NoxVM_instr_expr_arithmetic
 
   if (instr->opcode == NOX_BC_NEG)
     { v.type = value1->type; }
-  else if (value1->type == NOX_FLOAT_VALUE ||
-           value1->type == NOX_FLOAT_VALUE) 
-    { v.type = NOX_FLOAT_VALUE; }
-  else v.type = NOX_INT_VALUE;
+  else if (value1->type == NOX_TYPE_FLOAT ||
+           value1->type == NOX_TYPE_FLOAT) 
+    { v.type = NOX_TYPE_FLOAT; }
+  else v.type = NOX_TYPE_INT;
 
   switch (instr->opcode) {
     case NOX_BC_NEG: {
-      if (v.type == NOX_INT_VALUE)
+      if (v.type == NOX_TYPE_INT)
         { v.data.integer = -value2->data.integer; }
       else { v.data.floating = -value2->data.floating; }
     } break;
 
     case NOX_BC_ADD: {
-      if (v.type == NOX_INT_VALUE)
+      if (v.type == NOX_TYPE_INT)
       { v.data.integer = 
           value1->data.integer + value2->data.integer; }
       else
       { v.data.floating = 
-          ((value1->type == NOX_INT_VALUE)
+          ((value1->type == NOX_TYPE_INT)
             ? value1->data.integer
             : value1->data.floating)
           + 
-          ((value2->type == NOX_INT_VALUE)
+          ((value2->type == NOX_TYPE_INT)
             ? value2->data.integer
             : value2->data.floating);
       }
     } break;
 
     case NOX_BC_SUB: {
-      if (v.type == NOX_INT_VALUE)
+      if (v.type == NOX_TYPE_INT)
       { v.data.integer = 
           value1->data.integer - value2->data.integer; }
       else
       { v.data.floating = 
-          ((value1->type == NOX_INT_VALUE)
+          ((value1->type == NOX_TYPE_INT)
             ? value1->data.integer
             : value1->data.floating)
           -
-          ((value2->type == NOX_INT_VALUE)
+          ((value2->type == NOX_TYPE_INT)
             ? value2->data.integer
             : value2->data.floating);
       }
     } break;
 
     case NOX_BC_MUL: {
-      if (v.type == NOX_INT_VALUE)
+      if (v.type == NOX_TYPE_INT)
       { v.data.integer = 
           value1->data.integer * value2->data.integer; }
       else
       { v.data.floating = 
-          ((value1->type == NOX_INT_VALUE)
+          ((value1->type == NOX_TYPE_INT)
             ? value1->data.integer
             : value1->data.floating)
           *
-          ((value2->type == NOX_INT_VALUE)
+          ((value2->type == NOX_TYPE_INT)
             ? value2->data.integer
             : value2->data.floating);
       }
     } break;
 
     case NOX_BC_DIV: {
-      if (v.type == NOX_INT_VALUE)
+      if (v.type == NOX_TYPE_INT)
       { v.data.integer = 
           value1->data.integer / value2->data.integer; }
       else
       { v.data.floating = 
-          ((value1->type == NOX_INT_VALUE)
+          ((value1->type == NOX_TYPE_INT)
             ? value1->data.integer
             : value1->data.floating)
           /
-          ((value2->type == NOX_INT_VALUE)
+          ((value2->type == NOX_TYPE_INT)
             ? value2->data.integer
             : value2->data.floating);
       }
     } break;
 
     case NOX_BC_MOD: {
-      if (v.type == NOX_INT_VALUE)
+      if (v.type == NOX_TYPE_INT)
       { v.data.integer = 
           value1->data.integer % value2->data.integer; }
       else
       { v.data.floating = fmod(
-          ((value1->type == NOX_INT_VALUE)
+          ((value1->type == NOX_TYPE_INT)
             ? value1->data.integer
             : value1->data.floating),
-          ((value2->type == NOX_INT_VALUE)
+          ((value2->type == NOX_TYPE_INT)
             ? value2->data.integer
             : value2->data.floating)
         );
@@ -296,7 +296,7 @@ NoxVM_instr_expr_comparison
   NoxVM_cmp_fn comparator = comparators[instr->opcode - NOX_BC_EQ];
 
   NoxObject_vm_value v;
-  v.type = NOX_BOOL_VALUE;
+  v.type = NOX_TYPE_BOOL;
   v.data.boolean = comparator(NoxVM_cmp_values(value1, value2));
 
   if (!NoxVM_pop(2)) /* 2 values used */ {
@@ -349,7 +349,7 @@ NoxVM_instr_expr_logical
     return NOX_BOOL_FALSE;
   }
 
-  if (value2->type != NOX_BOOL_VALUE) {
+  if (value2->type != NOX_TYPE_BOOL) {
     NOX_VM_DEBUG_LOG(
       NOX_DEBUG_FATAL,
       "value 2 type != bool\n"
@@ -372,7 +372,7 @@ NoxVM_instr_expr_logical
       return NOX_BOOL_FALSE;
     }
 
-    if (value1->type != NOX_BOOL_VALUE) {
+    if (value1->type != NOX_TYPE_BOOL) {
       NOX_VM_DEBUG_LOG(
         NOX_DEBUG_FATAL,
         "value 1 type != bool\n"
@@ -383,7 +383,7 @@ NoxVM_instr_expr_logical
   }
 
   NoxObject_vm_value v;
-  v.type = NOX_BOOL_VALUE;
+  v.type = NOX_TYPE_BOOL;
 
   switch (instr->opcode) {
     case NOX_BC_NOT: {

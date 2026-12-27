@@ -201,6 +201,16 @@ struct NoxObject_semantic_visit_result {
     } if_statement;
 
 
+    // For statement
+    struct {
+      Nox_BooleanType for_token;
+      NoxObject_semantic_result init;
+      NoxObject_semantic_result condition;
+      NoxObject_semantic_result increment;
+      NoxObject_semantic_result body;
+    } for_statement;
+
+
     // While statement
     struct {
       Nox_BooleanType while_token;

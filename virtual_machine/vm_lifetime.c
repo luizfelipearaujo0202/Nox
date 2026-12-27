@@ -22,7 +22,7 @@ NoxVM_value_copier(void* dest, const void* src) {
 
   *d = *s;
 
-  if (s->type != NOX_STRING_VALUE)
+  if (s->type != NOX_TYPE_STRING)
     return NOX_BOOL_TRUE;
 
   d->data.string = NULL;
@@ -48,7 +48,7 @@ NoxVM_value_destructor(void* element) {
 
   NoxObject_vm_value* e = element;
 
-  if (e->type != NOX_STRING_VALUE ||
+  if (e->type != NOX_TYPE_STRING ||
       e->data.string == NULL)
     return;
 

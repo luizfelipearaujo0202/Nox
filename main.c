@@ -221,7 +221,7 @@ int main(int argc, char* argv[]) {
   for (;;) {
     NoxObject_token t = NoxLexer_next(&lexer);
 
-    if (t.type == NOX_INVALID_TOKEN) {
+    if (t.type == NOX_TOKEN_INVALID) {
       NOX_DEBUG_LOG(
         NOX_DEBUG_ERROR,
         "MAIN",
@@ -229,10 +229,10 @@ int main(int argc, char* argv[]) {
         "error: detected invalid token from lexer\n"
       );
       /* Ensure parser can see an EOF even when lexer reports an allocation/error token. */
-      if ((arr.count == 0 || arr.data[arr.count - 1].type != NOX_EOF_TOKEN) &&
+      if ((arr.count == 0 || arr.data[arr.count - 1].type != NOX_TOKEN_EOF) &&
           !NOX_DIAGNOSTIC_MODE) {
         NoxObject_token eof_t = {0};
-        eof_t.type = NOX_EOF_TOKEN;
+        eof_t.type = NOX_TOKEN_EOF;
         eof_t.line = lexer.line;
         eof_t.column = lexer.column;
         eof_t.start = &lexer.source[lexer.pos];
@@ -262,9 +262,9 @@ int main(int argc, char* argv[]) {
         (void)NoxError_register(context.registry, push_err);
         NoxError_free(push_err);
       }
-      if (arr.count == 0 || arr.data[arr.count - 1].type != NOX_EOF_TOKEN) {
+      if (arr.count == 0 || arr.data[arr.count - 1].type != NOX_TOKEN_EOF) {
         NoxObject_token eof_t = {0};
-        eof_t.type = NOX_EOF_TOKEN;
+        eof_t.type = NOX_TOKEN_EOF;
         eof_t.line = t.line;
         eof_t.column = t.column;
         eof_t.start = t.start;
@@ -274,7 +274,7 @@ int main(int argc, char* argv[]) {
       break;
     }
 
-    if (t.type == NOX_EOF_TOKEN) 
+    if (t.type == NOX_TOKEN_EOF) 
       { break; }
   }
 

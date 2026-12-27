@@ -10,6 +10,18 @@
 
 #include <stdarg.h>
 
+static inline Nox_BooleanType
+NoxParser_token_is_synthetic(const NoxObject_token* t) {
+  return (
+    t != NULL &&
+    t->start == NULL &&
+    t->column == 0 &&
+    t->length == 0 &&
+    t->line == 0
+  ) ? NOX_BOOL_TRUE : NOX_BOOL_FALSE;
+}
+
+
 /*
 --------------------------------
 -- AUXILIAR PARSING FUNCTIONS --
@@ -97,9 +109,9 @@ o operador correspondente na AST.
    +, -, *, / ou %. Se não: retorna falso.
 
 3. Preenche @op:
-   PLUS -> NOX_AST_PLUS, MINUS -> NOX_AST_MINUS,
-   STAR -> NOX_AST_MULTIPLY, SLASH -> NOX_AST_DIVIDE,
-   PERCENT -> NOX_AST_MODULE.
+   PLUS -> NOX_AST_OP_PLUS, MINUS -> NOX_AST_OP_MINUS,
+   STAR -> NOX_AST_OP_MULTIPLY, SLASH -> NOX_AST_OP_DIVIDE,
+   PERCENT -> NOX_AST_OP_MODULE.
 
 4. Retorna NOX_BOOL_TRUE.
 
@@ -110,7 +122,7 @@ o operador correspondente na AST.
 
 - Notas:
   * Não avança o parser; quem chama faz isso.
-  * PERCENT é traduzido como NOX_AST_MODULE.
+  * PERCENT é traduzido como NOX_AST_OP_MODULE.
 */
 Nox_BooleanType NoxParser_get_ast_operator
   ( NoxObject_parser_info* p, 
@@ -328,18 +340,18 @@ static inline  Nox_BooleanType
       "token=%s | tipo=%s | flags=%d%d%d%d%d\n",
       NoxDebug_show_token(t),
       NoxDebug_token_type_name(
-        (t != NULL) ? t->type : NOX_EOF_TOKEN
+        (t != NULL) ? t->type : NOX_TOKEN_EOF
       ),
       is_plus, is_minus, is_star, is_slash, is_percent
     );
     if (NoxParser_is_token_null(t)) 
       { return NOX_BOOL_FALSE; }
     return 
-      ( (is_plus == 1 && t->type == NOX_PLUS) ||
-        (is_minus == 1 && t->type == NOX_MINUS) ||
-        (is_star == 1 && t->type == NOX_STAR) ||
-        (is_slash == 1 && t->type == NOX_SLASH) ||
-        (is_percent == 1 && t->type == NOX_PERCENT)
+      ( (is_plus == 1 && t->type == NOX_TOKEN_PLUS) ||
+        (is_minus == 1 && t->type == NOX_TOKEN_MINUS) ||
+        (is_star == 1 && t->type == NOX_TOKEN_STAR) ||
+        (is_slash == 1 && t->type == NOX_TOKEN_SLASH) ||
+        (is_percent == 1 && t->type == NOX_TOKEN_PERCENT)
       ) 
       ? NOX_BOOL_TRUE 
       : NOX_BOOL_FALSE ; }
@@ -360,7 +372,7 @@ static inline Nox_BooleanType
     "token=%s | tipo=%s | flags=%d%d%d%d%d%d\n",
     NoxDebug_show_token(t),
     NoxDebug_token_type_name(
-      (t != NULL) ? t->type : NOX_EOF_TOKEN
+      (t != NULL) ? t->type : NOX_TOKEN_EOF
     ),
     simple, plus, minus, star, slash, module
   );
@@ -369,12 +381,12 @@ static inline Nox_BooleanType
       { return NOX_BOOL_FALSE; }
     return 
       ( 
-        (simple && t->type == NOX_ASSIGN) ||
-        (plus   && t->type == NOX_PLUS_ASSIGN) ||
-        (minus  && t->type == NOX_MINUS_ASSIGN) ||
-        (star   && t->type == NOX_STAR_ASSIGN) ||
-        (slash  && t->type == NOX_SLASH_ASSIGN) ||
-        (module && t->type == NOX_PERCENT_ASSIGN)
+        (simple && t->type == NOX_TOKEN_ASSIGN) ||
+        (plus   && t->type == NOX_TOKEN_PLUS_ASSIGN) ||
+        (minus  && t->type == NOX_TOKEN_MINUS_ASSIGN) ||
+        (star   && t->type == NOX_TOKEN_STAR_ASSIGN) ||
+        (slash  && t->type == NOX_TOKEN_SLASH_ASSIGN) ||
+        (module && t->type == NOX_TOKEN_PERCENT_ASSIGN)
       ) 
       ? NOX_BOOL_TRUE 
       : NOX_BOOL_FALSE;
@@ -465,7 +477,7 @@ static inline void
 
     case NOX_AST_LITERAL: {
       if (
-        n->data.token->literal_type == NOX_VALUE_NONE &&
+        n->data.token->literal_type == NOX_TOKEN_LIT_NONE &&
         n->data.token->start == NULL &&
         n->data.token->column == 0 &&
         n->data.token->length == 0 &&
@@ -562,7 +574,7 @@ static inline void
   if (!NoxParser_is_info_valid(p))
     { return; }
 
-  while (p->tokens[p->pos].type == NOX_NEW_LINE)
+  while (p->tokens[p->pos].type == NOX_TOKEN_NEW_LINE)
     { p->pos++; }
 }
 
@@ -877,16 +889,16 @@ static inline const char*
     "token_label",
     "type=%s | size=%zu\n",
     NoxDebug_token_type_name(
-      (t != NULL) ? t->type : NOX_EOF_TOKEN
+      (t != NULL) ? t->type : NOX_TOKEN_EOF
     ),
     size
   );
   if (t == NULL || buf == NULL || size == 0)
     { return "unknown token"; }
 
-  if (t->type == NOX_NEW_LINE)
+  if (t->type == NOX_TOKEN_NEW_LINE)
     { snprintf(buf, size, "end of line"); }
-  else if (t->type == NOX_EOF_TOKEN)
+  else if (t->type == NOX_TOKEN_EOF)
     { snprintf(buf, size, "end of file"); }
   else
     { snprintf(buf, size, "\"%.*s\"", (int)t->length, t->start); }
